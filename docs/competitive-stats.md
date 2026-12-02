@@ -3,7 +3,9 @@
 La vista `#/competitivo` separa tre fonti selezionabili: statistiche mensili
 Showdown Champions Doubles, ranked nativa tramite Champions Battle Data e tornei
 ospitati su Limitless.
-La versione Showdown usa settembre 2026, Regulation M-C, soglia Smogon 1760.
+L'archivio Showdown M-C contiene settembre, ottobre e novembre 2026 alla soglia
+Smogon 1760. La vista usa esclusivamente gli snapshot del formato e della
+revisione attivi. Per M-D attende il primo report mensile compatibile.
 Le due viste statistiche non contengono team individuali, archetipi, win rate o trend e non
 mescolano le osservazioni dei provider. Le [fonti e condizioni](competitive-data-sources.md)
 descrivono le integrazioni e le alternative studiate.
@@ -239,7 +241,7 @@ SP e natura scelti separatamente, salvataggio con nome e persistenza. Verificati
 al cambio Pokémon/fonte/stagione, forme sconosciute disabilitate, nessuna richiesta
 API aggiuntiva o metadato del provider archiviato. Nessun overflow o errore JavaScript
 a 1440, 1024, 768, 390 e 320 px. Il reset al periodo Showdown è legato alla chiave
-dello snapshot; la build attuale dispone di un solo periodo compatibile.
+dello snapshot selezionato.
 
 ## Architettura e aggiornamento
 

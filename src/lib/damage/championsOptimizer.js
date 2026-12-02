@@ -84,15 +84,25 @@ export function getOptimizerStatDependencies(context) {
     }
   }
   add('defender', 'hp')
+  if (context.field?.gameType !== 'Doubles') {
+    if (attackingAbility === 'download' && context.attacker.entryAbilityActive !== false) {
+      add('defender', 'def')
+      add('defender', 'spd')
+    }
+    if (defendingAbility === 'download' && context.defender.entryAbilityActive !== false) {
+      add('attacker', 'def')
+      add('attacker', 'spd')
+    }
+  }
   if (['gyro-ball', 'electro-ball'].includes(id) || (id === 'payback' && (context.move.conditions?.turnOrder ?? 'auto') === 'auto')) {
     add('attacker', 'spe')
     add('defender', 'spe')
   }
-  if (['eruption', 'water-spout', 'flail', 'reversal', 'endeavor', 'final-gambit'].includes(id)
+  if (['dragon-energy', 'eruption', 'water-spout', 'flail', 'reversal', 'endeavor', 'final-gambit'].includes(id)
     || ['blaze', 'overgrow', 'torrent', 'swarm', 'gale-wings'].includes(attackingAbility)) add('attacker', 'hp')
   const multipleHits = context.move.multihit || id === 'beat-up' || attackingAbility === 'parental-bond'
   if (multipleHits && ((context.move.flags?.contact && (toId(context.defender.item) === 'rocky-helmet' || defendingAbility === 'rough-skin'))
-    || (context.move.drain && defendingAbility === 'liquid-ooze'))) add('attacker', 'hp')
+    || (context.move.drain && defendingAbility === 'liquid-ooze') || (context.move.recoil && context.defender.substituteActive))) add('attacker', 'hp')
   return {
     attacker: STAT_IDS.filter((stat) => stats.attacker.has(stat)),
     defender: STAT_IDS.filter((stat) => stats.defender.has(stat)),
@@ -477,6 +487,7 @@ function canReuseShellSideArmDamage(context, kind) {
   // the survival threshold changes when the defender's HP investment changes.
   return kind === 'survival' && toId(context.move.name) === 'shell-side-arm'
     && !context.move.multihit && toId(context.attacker.ability) !== 'parental-bond'
+    && !context.defender.substituteActive
     && !context.attacker.item && !context.defender.item
     && ['', 'quick-draw', 'regenerator', 'own-tempo'].includes(toId(context.attacker.ability))
     && ['', 'battle-armor', 'shell-armor'].includes(toId(context.defender.ability))

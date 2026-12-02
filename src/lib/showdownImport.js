@@ -35,16 +35,21 @@ export function parseShowdownTeam(text) {
     name = name.replace(/\s+\([MF]\)$/, '')
     const nicknameMatch = name.match(/^(.*?)\s+\(([^()]+)\)$/)
     const speciesName = nicknameMatch?.[2] ?? name
-    const entry = rosterIndex.get(normalizeShowdownId(speciesName))
+    const speciesId = normalizeShowdownId(speciesName)
+    const abilityLine = details.findLast((line) => /^Ability:/i.test(line))
+    const abilityName = abilityLine?.replace(/^Ability:\s*/i, '') ?? ''
+    const bondForm = rosterIndex.get('greninjabond')
+    const entry = speciesId === 'greninja' && toId(abilityName) === 'battle-bond' && bondForm ? bondForm : rosterIndex.get(speciesId)
     if (!entry) throw new Error(`Pokémon non riconosciuto nel roster ${REGULATION.label}: ${speciesName}. Nessuna modifica applicata.`)
+    if (entry.showdownId === 'greninjabond' && abilityLine && toId(abilityName) !== 'battle-bond') throw new Error('Greninja-Bond può usare soltanto Battle Bond.')
     if (members.some((member) => member.name === entry.displayName)) throw new Error(`Pokémon duplicato: ${entry.displayName}.`)
     const canonicalHeader = `${entry.showdownName}${gender ? ` (${gender})` : ''}${itemParts.length ? ` @ ${itemParts.join(' @ ')}` : ''}`
-    const build = { ...createDamageBuild(), gender, item: toId(itemParts.join(' @ ')), itemName: itemParts.join(' @ '), sourceText: [canonicalHeader, ...details].join('\n'), extraLines: [] }
+    const resolvedAbility = entry.showdownId === 'greninjabond' ? 'Battle Bond' : abilityName
+    const build = { ...createDamageBuild(), ability: toId(resolvedAbility), abilityName: resolvedAbility, gender, item: toId(itemParts.join(' @ ')), itemName: itemParts.join(' @ '), sourceText: [canonicalHeader, ...details].join('\n'), extraLines: [] }
     const moves = []
     for (const line of details) {
       if (/^Ability:/i.test(line)) {
-        build.abilityName = line.replace(/^Ability:\s*/i, '')
-        build.ability = toId(build.abilityName)
+        continue
       } else if (/^Level:/i.test(line)) {
         build.level = Number(line.replace(/^Level:\s*/i, ''))
         if (!Number.isInteger(build.level) || build.level < 1 || build.level > 100) throw new Error(`Livello non valido per ${entry.displayName}.`)

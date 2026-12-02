@@ -1,7 +1,23 @@
 // Reviewed against Showdown @ 1636bf6d0848fb3c9330576963a647d4e179d278.
 // Importing data never updates this approval list automatically.
 // Scope describes effects outside the configured attack, not a full battle simulation.
+export const FIRE_BOOST_FINGERPRINT = '32968263501d00e6fadb09f801a475c72097aa11e273ce382479b178ed0d63f3'
+export const STALWART_SUBSTITUTE_FINGERPRINT = '09e7d9ee685bf9532b767232a2220c461d91ca3d253505e563ae86e373c3d826'
+
 export const CHAMPIONS_ABILITY_COVERAGE = {
+  // Reviewed against the M-D Showdown revision.
+  'dragon-s-maw': { status: 'implemented', fingerprints: ['d60b176dc361705ba412bba43f673c88bf006ba11879aad096215c17feb3610f'] },
+  'special-order': { status: 'implemented', fingerprints: ['ff9ef0b6558e21553b4dfafc46165742047505545e14bde627ae71f02ccb964c'] },
+  transistor: { status: 'implemented', fingerprints: ['43982139d84ab312b2729985089d7e2ac1f46fce50115c24eda6441202b4e959'] },
+  'toxic-boost': { status: 'implemented', fingerprints: ['5a6c2d62c9af77306b6c2dc6c3113b60399a5c631be50144a1e241ca365006ac'] },
+  'water-veil': { status: 'implemented', fingerprints: ['8167ad490b7d26ab77e1a47d890b05fd574aca2dffbd688f035c57775cb6a91c'] },
+  'water-compaction': { status: 'implemented', fingerprints: ['6bd7d2dfc6f3665576ed000af0d73e1f50147bc2957ebdf091c768c58f7c2c10'] },
+  commander: { status: 'implemented', fingerprints: ['830933d6735f78a253b379afa88a56429cfeb169e881a56e578ea18d89a3b1cd'] },
+  'slow-start': { status: 'implemented', fingerprints: ['4574c1f0c313011b4afe0d73a09987f7e86db1c03491e8129f2f6cc08517fbb3'] },
+  'color-change': { status: 'implemented', fingerprints: ['ab6c2db4791e44dcf80ebc8384f86f83374644ff6035675661da2921adf463c5'] },
+  download: { status: 'implemented', fingerprints: ['c3dfb554a8247d7700bb2e4889f896d3ef521b608dcf2d624fc18413e9d79fa2'] },
+  costar: { status: 'implemented', fingerprints: ['08c4368eea71003dbd4e1a0bc1f6730b92f4aa10dc2e9bdb34092ccf8ebb338a'] },
+  'storm-drain': { status: 'implemented', fingerprints: ['909b4fa92b1159b9bf7cdc28b38981f7f09fec71849b1f40083b0fb073c5b798'] },
   "adaptability": {
     "status": "implemented",
     "fingerprints": [
@@ -286,7 +302,8 @@ export const CHAMPIONS_ABILITY_COVERAGE = {
   "flash-fire": {
     "status": "implemented",
     "fingerprints": [
-      "82e48370efea66689b83583868f1e899becdf65773ab39eca1ebee0b3132dc46"
+      "82e48370efea66689b83583868f1e899becdf65773ab39eca1ebee0b3132dc46",
+      FIRE_BOOST_FINGERPRINT
     ]
   },
   "flower-veil": {
@@ -1092,11 +1109,11 @@ export const CHAMPIONS_ABILITY_COVERAGE = {
     "scope": "accuracy-or-chosen-order"
   },
   "stalwart": {
-    "status": "no-direct-effect",
+    "status": "implemented",
     "fingerprints": [
-      "71947e6453b607415997d9673c6a884dfa64570a6e2bdf879a455397bc3572e0"
-    ],
-    "scope": "future-action-or-other-actor"
+      "71947e6453b607415997d9673c6a884dfa64570a6e2bdf879a455397bc3572e0",
+      STALWART_SUBSTITUTE_FINGERPRINT
+    ]
   },
   "stamina": {
     "status": "implemented",

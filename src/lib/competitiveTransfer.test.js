@@ -1,16 +1,19 @@
+import './fixtures/historical-mc-context.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { applyCompetitiveTransfer, competitiveTransferMoves, competitiveTransferOptions, createNativeBuildTransfer, createNativeMovesTransfer, emptyCompetitiveSelection, previewCompetitiveTransfer } from './competitiveTransfer.js'
-import { createTeamWorkspace } from './teamWorkspace.js'
-import { createDamageBuild } from './damage/championsMatchup.js'
-import { getTeamMoveOptions } from './teamData.js'
-import { REGULATION_ROSTER } from './regulation.js'
 import { parseChampionsSpread } from './competitive/normalize.js'
 
+const { applyCompetitiveTransfer, competitiveTransferMoves, competitiveTransferOptions, createNativeBuildTransfer, createNativeMovesTransfer, emptyCompetitiveSelection, previewCompetitiveTransfer } = await import('./competitiveTransfer.js')
+const { createTeamWorkspace } = await import('./teamWorkspace.js')
+const { createDamageBuild } = await import('./damage/championsMatchup.js')
+const { getTeamMoveOptions } = await import('./teamData.js')
+const { REGULATION_ROSTER } = await import('./regulation.js')
+
 const manifest = JSON.parse(readFileSync(new URL('../data/competitive/manifest.json', import.meta.url)))
-const snapshot = JSON.parse(readFileSync(new URL(`../data/competitive/${manifest.snapshots[0].file}`, import.meta.url)))
-const entry = snapshot.pokemon[0]
+const historical = manifest.snapshots.find(({ id }) => id === '2026-09-gen9championsvgc2026regmc-1760')
+const snapshot = JSON.parse(readFileSync(new URL(`../data/competitive/${historical.file}`, import.meta.url)))
+const entry = snapshot.pokemon.find(({ showdownId }) => showdownId === 'rillaboom')
 const pokemon = REGULATION_ROSTER.find((pokemon) => pokemon.showdownId === entry.showdownId)
 const legal = new Set(getTeamMoveOptions(pokemon).options.map((move) => move.value))
 const selectedMoves = entry.distributions.moves.entries.filter((row) => legal.has(row.key)).slice(0, 4).map((row) => row.key)

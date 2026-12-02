@@ -1,6 +1,19 @@
 // Reviewed against pinned Showdown item handlers. Never updated by the importer.
 // No-direct-effect refers to the configured attack, with chosen hits and criticals.
 export const CHAMPIONS_ITEM_COVERAGE = {
+  // Reviewed against the M-D Showdown revision.
+  'assault-vest': { status: 'implemented', fingerprints: ['5ceee0a3a4203ad9bdabbf51175fc886a87c3bd7f7c9fb99148969f41c4fb755'] },
+  'choice-band': { status: 'implemented', fingerprints: ['7295927772959ad6db0019e61b6aefbe5bd4209685b20959b509e0792485449b'] },
+  'choice-specs': { status: 'implemented', fingerprints: ['970577d3185a4a4cf586243efcc63eb7e57f52f7ac351a6b79f589f1241fed85'] },
+  'flame-orb': { status: 'implemented', fingerprints: ['68d47c54a7d057ceca69594cc3f6770876664feba84903e97e21aab4c3f20881'] },
+  'toxic-orb': { status: 'implemented', fingerprints: ['5a15aca86285fda2eac88a6c0a07b461309f4a8a471c2ca305cf9d8e4ebc0e30'] },
+  'weakness-policy': { status: 'implemented', fingerprints: ['4bab1c3c4f7542e91f27a33d190a141808b37d652fb578d0d008bea2250f95a0'] },
+  'adrenaline-orb': { status: 'implemented', fingerprints: ['f626b1a21b48782ba5a9f2476347acfe6a272537bde6260a2856d7bf4f732383'] },
+  'mirror-herb': { status: 'implemented', fingerprints: ['3156f88a4e125f913740fad1c9efdcbdcaadf6b02e15ef5cd256aca3db0ff56d'] },
+  heatranite: { status: 'implemented', fingerprints: ['4355a5bf21c655bac2ece86f2b04192c59e43c06bac71eb730dc87f943d07f83'] },
+  latiasite: { status: 'implemented', fingerprints: ['0c484069c61d3933891ab6d0f3c980f2beafb9e425adf8a37c0215d309408ce4'] },
+  latiosite: { status: 'implemented', fingerprints: ['b60d12e4303087802b19b5b86895c56e952d9db0caba3400fdb4e0dc91729e8c'] },
+  tatsugirinite: { status: 'implemented', fingerprints: ['7e46ab5f410b96a999c01d055252eeb3052c246851bfc2cb79f43b1abbbf97fe'] },
   "abomasite": {
     "status": "no-direct-effect",
     "fingerprints": [
@@ -418,7 +431,8 @@ export const CHAMPIONS_ITEM_COVERAGE = {
   "greninjite": {
     "status": "no-direct-effect",
     "fingerprints": [
-      "116bca274ab351dfe6b8e50a62e4b0d0a4c3eaaeda4a9d2deebff9cc6cfb4985"
+      "116bca274ab351dfe6b8e50a62e4b0d0a4c3eaaeda4a9d2deebff9cc6cfb4985",
+      "9628cd577eab5e321b7b3bf82b2b6276f617e9c4ddd69448b253b352075e6a08"
     ]
   },
   "gyaradosite": {

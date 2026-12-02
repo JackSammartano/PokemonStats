@@ -6,12 +6,12 @@ import { normalizeShowdownId } from './teamData.js'
 
 const byId = new Map(REGULATION_ROSTER.map((entry) => [entry.showdownId, entry]))
 const byName = new Map(REGULATION_ROSTER.map((entry) => [entry.displayName, entry]))
-const byMegaId = new Map(MEGA_EVOLUTIONS.map((link) => [link.megaId, link]))
 const byBaseAndStone = new Map(MEGA_EVOLUTIONS.map((link) => [`${link.baseId}:${normalizeShowdownId(link.itemId)}`, link]))
 
 export function getMegaAction(pokemon, build, memberNames = []) {
   if (!pokemon) return null
-  const reverse = byMegaId.get(pokemon.showdownId)
+  const origins = MEGA_EVOLUTIONS.filter((link) => link.megaId === pokemon.showdownId)
+  const reverse = origins.length === 1 ? origins[0] : origins.find((link) => link.baseId === build.megaBaseId)
   const forward = reverse ? null : byBaseAndStone.get(`${pokemon.showdownId}:${normalizeShowdownId(build.item)}`)
   const link = reverse ?? forward
   if (!link) return null
@@ -35,6 +35,8 @@ export function toggleMegaEvolution(workspace, side, name) {
   const previousAbility = !action.evolving && workspace.builds[targetKey]?.ability
   const ability = target.abilities.find((candidate) => toId(candidate.name) === previousAbility) ?? target.abilities[0]
   const nextBuild = { ...build, sps: { ...build.sps }, boosts: { ...build.boosts }, ability: toId(ability.name), abilityName: ability.name }
+  delete nextBuild.megaBaseId
+  if (action.evolving && MEGA_EVOLUTIONS.some((link) => link.megaId === target.showdownId && link.baseId !== source.showdownId)) nextBuild.megaBaseId = source.showdownId
   const moves = getPokemonMoveSlots(workspace.moveSets, side, source)
   return {
     ...workspace,

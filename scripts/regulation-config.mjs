@@ -14,5 +14,8 @@ export async function readRegulationConfig(id) {
     if (!/^[a-z0-9]+$/.test(mod)) throw new Error(`Invalid mod: ${mod}`)
   }
   if (!Array.isArray(regulation.excludedTags)) throw new Error('Explicit excludedTags are required')
+  if (regulation.requireModLearnsets !== undefined && (!Array.isArray(regulation.requireModLearnsets)
+    || regulation.requireModLearnsets.some((id) => typeof id !== 'string' || !/^[a-z0-9]+$/.test(id))
+    || new Set(regulation.requireModLearnsets).size !== regulation.requireModLearnsets.length)) throw new Error('Invalid requireModLearnsets')
   return { config, regulation: { id: selected, ...regulation } }
 }

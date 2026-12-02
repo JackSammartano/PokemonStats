@@ -1,5 +1,6 @@
 import { toId } from './championsMath.js'
 import { CHAMPIONS_ADDITIONAL_ABILITIES } from '../../data/championsAdditionalAbilities.js'
+import { canRetainFireBoost } from './championsBattleConditions.js'
 
 export const CHAMPIONS_ABILITIES = {
   '': {
@@ -149,6 +150,7 @@ export function abilityBlocksMove({ attacker = {}, defender, field = {}, move })
   const id = toId(defender.ability)
   if (id === 'soundproof' && move.flags?.sound) return true
   if (id === 'bulletproof' && move.flags?.bullet) return true
+  if (id === 'storm-drain' && move.type === 'water') return true
   if (['armor-tail', 'queenly-majesty'].includes(id) && move.priority > 0) return true
   if (field.defenderSide?.isPriorityGuard && toId(attacker.ability) !== 'mold-breaker' && move.priority > 0) return true
   if ((id === 'damp' || toId(attacker.ability) === 'damp' || (field.isDamp && field.gameType === 'Doubles' && toId(attacker.ability) !== 'mold-breaker')) && move.selfdestruct === 'always') return true
@@ -177,9 +179,13 @@ export function getAbilityAttackMods({ attacker, defender, move, weather = '', f
   const attackerHp = attacker.currentHp ?? attacker.stats?.hp
   if ((getAbility(attackerAbility).boostType === move.type && attackerHp <= attacker.stats?.hp / 3)
     || (attackerAbility === 'guts' && attacker.status && move.category === 'physical')
-    || (attackerAbility === 'flash-fire' && attacker.abilityOn && move.type === 'fire')
+    || (move.type === 'fire' && ((attackerAbility === 'flash-fire' && attacker.abilityOn)
+      || (attacker.fireBoost && !attacker.transformed && canRetainFireBoost(attacker.showdownId))))
     || (attackerAbility === 'solar-power' && weather === 'Sun' && move.category === 'special')
-    || (attackerAbility === 'fire-mane' && move.type === 'fire')) mods.push(6144)
+    || (attackerAbility === 'fire-mane' && move.type === 'fire')
+    || (attackerAbility === 'dragon-s-maw' && move.type === 'dragon')) mods.push(6144)
+  if (attackerAbility === 'transistor' && move.type === 'electric') mods.push(5325)
+  if (attackerAbility === 'slow-start' && attacker.slowStartActive !== false && move.category === 'physical') mods.push(2048)
   if (attackerAbility === 'water-bubble' && move.type === 'water') mods.push(8192)
   if (['plus', 'minus'].includes(attackerAbility) && attacker.abilityOn && field.gameType === 'Doubles' && move.category === 'special') mods.push(6144)
   if (attackerAbility === 'stakeout' && defender.justSwitchedIn) mods.push(8192)
@@ -197,6 +203,7 @@ export function getAbilityBasePowerMods({ attacker, defender = {}, move, field =
   if (move.ateAbility === ability) mods.push(4915)
   if (ability === 'sharpness' && move.flags?.slicing) mods.push(6144)
   if (ability === 'technician' && basePower <= 60) mods.push(6144)
+  if (ability === 'toxic-boost' && ['psn', 'tox'].includes(attacker.status) && move.category === 'physical') mods.push(8192)
   if (ability === 'iron-fist' && move.flags?.punch) mods.push(4915)
   if (ability === 'strong-jaw' && move.flags?.bite) mods.push(6144)
   if (ability === 'mega-launcher' && move.flags?.pulse) mods.push(6144)

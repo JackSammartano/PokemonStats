@@ -19,10 +19,14 @@ const workspaceFor = (id, item, side = 'attacker') => {
 }
 
 test('every verified Mega has a correct stone action and a return to its exact base', () => {
-  assert.equal(MEGA_EVOLUTIONS.length, REGULATION_ROSTER.filter((entry) => entry.category === 'mega').length)
+  const megaIds = MEGA_EVOLUTIONS.map(({ megaId }) => megaId)
+  assert.deepEqual(new Set(megaIds), new Set(REGULATION_ROSTER.filter(({ category }) => category === 'mega').map(({ showdownId }) => showdownId)))
   for (const link of MEGA_EVOLUTIONS) {
     assert.equal(getMegaAction(byId.get(link.baseId), { item: link.itemId }).targetId, link.megaId)
-    assert.equal(getMegaAction(byId.get(link.megaId), { item: '' }).targetId, link.baseId)
+    const mega = byId.get(link.megaId)
+    const multipleOrigins = MEGA_EVOLUTIONS.some(({ megaId, baseId }) => megaId === link.megaId && baseId !== link.baseId)
+    assert.equal(getMegaAction(mega, { item: '' })?.targetId ?? null, multipleOrigins ? null : link.baseId)
+    assert.equal(getMegaAction(mega, { megaBaseId: link.baseId }).targetId, link.baseId)
     const initial = workspaceFor(link.baseId, link.itemId)
     const evolved = toggleMegaEvolution(initial, 'attacker', nameOf(link.baseId))
     assert.equal(evolved.teams.attacker[0], nameOf(link.megaId))

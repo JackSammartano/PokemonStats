@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createLimitlessClient, createLimitlessPokemonResolver, getLimitlessFormat, normalizeLimitlessGames, normalizeTournamentList, normalizeTournamentDetails, normalizeTournamentStandings } from './competitive/limitless.js'
 import { REGULATION, REGULATION_ROSTER } from './regulation.js'
+import mc from '../data/regulations/mc.js'
 
 // Synthetic contracts: no participant data or third-party team sheet is archived here.
 const tournament = (overrides = {}) => ({ id: 'event-1', name: 'Synthetic event', game: 'VGC', format: 'M-C', date: '2026-10-01T10:00:00Z', players: 10, ...overrides })
@@ -80,8 +81,8 @@ test('Limitless uses catalogue names and verified provider aliases only when a s
 })
 test('Limitless maps the approved M-C Floette exception without changing the published set or inferring a Mega', () => {
   const member = normalizeTournamentStandings([standing({ decklist: [{ id: 'floette', name: 'Floette', item: 'Floettite', ability: 'Fairy Aura', nature: 'Modest', attacks: ['Moonblast', 'Protect'] }] })], 'event-1')[0].team[0]
-  assert.equal(member.showdownId, 'floetteeternal')
-  assert.equal(member.identity, 'regulation-alias')
+  assert.equal(member.showdownId, REGULATION.id === 'mc' ? 'floetteeternal' : null)
+  assert.equal(member.identity, REGULATION.id === 'mc' ? 'regulation-alias' : 'unknown-id')
   assert.equal(member.sourceId, 'floette')
   assert.equal(member.sourceName, 'Floette')
   assert.equal(member.item, 'Floettite')
@@ -95,7 +96,7 @@ test('Limitless maps the approved M-C Floette exception without changing the pub
   assert.equal(resolve('rotom-heat', 'Wash Rotom').identity, 'conflict')
 })
 test('Limitless Floette exception requires the explicit M-C context, exact source pair and a unique roster target', () => {
-  const resolve = createLimitlessPokemonResolver(REGULATION_ROSTER, REGULATION)
+  const resolve = createLimitlessPokemonResolver(mc.roster, mc.source)
   assert.equal(resolve('floette', 'Floette').showdownId, 'floetteeternal')
   assert.equal(resolve('floette', 'Floette').identity, 'regulation-alias')
   assert.equal(resolve('floette', 'Floette Eternal').showdownId, null)
@@ -105,13 +106,13 @@ test('Limitless Floette exception requires the explicit M-C context, exact sourc
   assert.equal(resolve('floette-blue', 'Floette').showdownId, null)
   // No held item, move or ability is required for this explicit species mapping.
   const member = normalizeTournamentStandings([standing({ decklist: [{ id: 'floette', name: 'Floette' }] })], 'event-1')[0].team[0]
-  assert.equal(member.showdownId, 'floetteeternal')
+  assert.equal(member.showdownId, REGULATION.id === 'mc' ? 'floetteeternal' : null)
   assert.equal(member.ability, null)
-  for (const context of [undefined, { ...REGULATION, label: 'M-B' }, { ...REGULATION, mechanics: 'sv' }, { ...REGULATION, format: 'gen9vgc2026regmc' }]) {
-    assert.equal(createLimitlessPokemonResolver(REGULATION_ROSTER, context)('floette', 'Floette').showdownId, null)
+  for (const context of [undefined, { ...mc.source, label: 'M-B' }, { ...mc.source, mechanics: 'sv' }, { ...mc.source, format: 'gen9vgc2026regmc' }]) {
+    assert.equal(createLimitlessPokemonResolver(mc.roster, context)('floette', 'Floette').showdownId, null)
   }
-  assert.equal(createLimitlessPokemonResolver([], REGULATION)('floette', 'Floette').showdownId, null)
-  const expanded = createLimitlessPokemonResolver([...REGULATION_ROSTER, { showdownId: 'floette', displayName: 'Floette' }], REGULATION)
+  assert.equal(createLimitlessPokemonResolver([], mc.source)('floette', 'Floette').showdownId, null)
+  const expanded = createLimitlessPokemonResolver([...mc.roster, { showdownId: 'floette', displayName: 'Floette' }], mc.source)
   assert.deepEqual(expanded('floette', 'Floette'), { showdownId: 'floette', identity: 'id' })
 })
 test('Limitless resolver follows the supplied regulation roster and refuses ambiguous name collisions', () => {

@@ -4,7 +4,7 @@ import { calculateChampionsStats, toId } from './championsMath.js'
 import { resolveAbilityWeather } from './championsAbilities.js'
 import { getTeamMove } from '../teamData.js'
 import { getBattleAbilityCoverageNotes } from './championsCoverage.js'
-import { getEffectiveAbility } from './championsBattle.js'
+import { getEffectiveAbility, isCommandingTatsugiri } from './championsBattle.js'
 import { createBattleConditions, getBattleConditions } from './championsBattleConditions.js'
 import { getItemCoverageNote } from './championsItems.js'
 import { missingSetFields, missingSetLabel } from '../teamCompleteness.js'
@@ -76,7 +76,7 @@ export function calculateMoveRows(attacker, defender, attackingBuild, defendingB
       field: {
         ...field, gameType: field.gameType, weather: field.weather, isCritical: field.critical,
         attackerSide: { isHelpingHand: attackingBuild.helpingHand && field.gameType === 'Doubles', isSteelySpirit: attackingBuild.steelySpirit && field.gameType === 'Doubles' },
-        defenderSide: { isReflect: defendingBuild.reflect, isLightScreen: defendingBuild.lightScreen, isAuroraVeil: defendingBuild.auroraVeil, isProtected: defendingBuild.isProtected, isFriendGuard: defendingBuild.friendGuard && field.gameType === 'Doubles', isPriorityGuard: defendingBuild.priorityGuard && field.gameType === 'Doubles' },
+        defenderSide: { isReflect: defendingBuild.reflect, isLightScreen: defendingBuild.lightScreen, isAuroraVeil: defendingBuild.auroraVeil, isProtected: defendingBuild.isProtected, isFriendGuard: defendingBuild.friendGuard && field.gameType === 'Doubles', isPriorityGuard: defendingBuild.priorityGuard && field.gameType === 'Doubles', isStormDrain: defendingBuild.stormDrainSupport },
       },
     }) } catch (error) {
       if (!(error instanceof RangeError)) throw error
@@ -91,6 +91,8 @@ export function createOptimizerContext(attacker, defender, attackingBuild, defen
   if ([attackingBuild, defendingBuild].some((build) => missingSetFields(build).some((field) => field !== 'moves'))) return null
   if (!attacker || !defender || !move || !CHAMPIONS_MOVES[toId(move.name)]) return null
   if (attackingBuild.isFainted || defendingBuild.isFainted) return null
+  if ([[attacker, attackingBuild], [defender, defendingBuild]].some(([pokemon, build]) =>
+    isCommandingTatsugiri({ ...build, ability: toId(build.ability), showdownId: pokemon.showdownId }, field))) return null
   let attackConditions, defenseConditions
   try { attackConditions = getBattleConditions(attackingBuild); defenseConditions = getBattleConditions(defendingBuild) } catch (error) { if (error instanceof RangeError) return null; throw error }
   if (move.ohko) return null
@@ -122,7 +124,7 @@ export function createOptimizerContext(attacker, defender, attackingBuild, defen
     },
     move, field: { ...field, gameType: field.gameType, weather: field.weather, screen: defendingBuild.auroraVeil ? 'Aurora Veil' : physical ? defendingBuild.reflect ? 'Reflect' : '' : defendingBuild.lightScreen ? 'Light Screen' : '',
       attackerSide: { isHelpingHand: attackingBuild.helpingHand && field.gameType === 'Doubles', isSteelySpirit: attackingBuild.steelySpirit && field.gameType === 'Doubles' },
-      defenderSide: { isReflect: defendingBuild.reflect, isLightScreen: defendingBuild.lightScreen, isAuroraVeil: defendingBuild.auroraVeil, isProtected: defendingBuild.isProtected, isFriendGuard: defendingBuild.friendGuard && field.gameType === 'Doubles', isPriorityGuard: defendingBuild.priorityGuard && field.gameType === 'Doubles' },
+      defenderSide: { isReflect: defendingBuild.reflect, isLightScreen: defendingBuild.lightScreen, isAuroraVeil: defendingBuild.auroraVeil, isProtected: defendingBuild.isProtected, isFriendGuard: defendingBuild.friendGuard && field.gameType === 'Doubles', isPriorityGuard: defendingBuild.priorityGuard && field.gameType === 'Doubles', isStormDrain: defendingBuild.stormDrainSupport },
     },
   }
 }

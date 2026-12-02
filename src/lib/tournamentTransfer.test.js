@@ -1,14 +1,16 @@
+import './fixtures/historical-mc-context.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTournamentTransfer, previewTournamentTransfer, applyTournamentTransfer } from './tournamentTransfer.js'
-import { normalizeTournamentDetails, normalizeTournamentStandings } from './competitive/limitless.js'
-import { createTeamWorkspace, getWorkspaceBuild, updateWorkspaceBuild } from './teamWorkspace.js'
-import { createDamageBuild, calculateMoveRows, createOptimizerContext, getBuildStats } from './damage/championsMatchup.js'
-import { createSavedTeam, parseTeamLibrary, serializeTeamLibrary, TEAM_LIBRARY_VERSION } from './teamLibrary.js'
 import { missingSetFields } from './teamCompleteness.js'
-import { POKEMON_DATASET } from './pokemonDataset.js'
-import { exportShowdownTeam } from './showdownExport.js'
-import { getTeamMove } from './teamData.js'
+
+const { createTournamentTransfer, previewTournamentTransfer, applyTournamentTransfer } = await import('./tournamentTransfer.js')
+const { normalizeTournamentDetails, normalizeTournamentStandings } = await import('./competitive/limitless.js')
+const { createTeamWorkspace, getWorkspaceBuild, updateWorkspaceBuild } = await import('./teamWorkspace.js')
+const { createDamageBuild, calculateMoveRows, createOptimizerContext, getBuildStats } = await import('./damage/championsMatchup.js')
+const { createSavedTeam, parseTeamLibrary, serializeTeamLibrary, TEAM_LIBRARY_VERSION } = await import('./teamLibrary.js')
+const { POKEMON_DATASET } = await import('./pokemonDataset.js')
+const { exportShowdownTeam } = await import('./showdownExport.js')
+const { getTeamMove } = await import('./teamData.js')
 
 // Synthetic events and players; no real participant/team-sheet archive.
 const charizard = { id: 'charizard', name: 'Charizard', item: 'Sitrus Berry', ability: 'Blaze', nature: 'Modest', attacks: ['Protect', 'Flamethrower', 'Air Slash', 'Dragon Pulse'] }

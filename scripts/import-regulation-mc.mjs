@@ -7,6 +7,8 @@ const toId = (value) => String(value).toLowerCase().replace(/[^a-z0-9]/g, '')
 
 const API_NAMES = {
   aegislash: 'aegislash-shield',
+  greninjabond: 'greninja-battle-bond',
+  tatsugiri: 'tatsugiri-curly',
   basculegion: 'basculegion-male', basculegionf: 'basculegion-female',
   gourgeist: 'gourgeist-average', lycanroc: 'lycanroc-midday',
   meowstic: 'meowstic-male', meowsticf: 'meowstic-female',
@@ -32,22 +34,30 @@ export function mergeLearnsets(base, champions) {
   return result
 }
 
+function itemMegaPairs(item) {
+  if (!item.megaStone || item.isNonstandard) return []
+  return typeof item.megaStone === 'string' ? [[item.megaEvolves, item.megaStone]] : Object.entries(item.megaStone)
+}
+
 export function buildMegaEvolutionLinks(roster, items) {
   const byId = new Map(roster.map((entry) => [entry.showdownId, entry]))
   const links = Object.values(items).flatMap((item) => {
-    if (!item.megaStone || item.isNonstandard) return []
-    const pairs = typeof item.megaStone === 'string' ? [[item.megaEvolves, item.megaStone]] : Object.entries(item.megaStone)
-    return pairs.flatMap(([baseName, megaName]) => {
+    return itemMegaPairs(item).flatMap(([baseName, megaName]) => {
       const base = byId.get(toId(baseName)), mega = byId.get(toId(megaName))
       if (!base || !mega || mega.category !== 'mega') return []
       return [{ baseId: base.showdownId, megaId: mega.showdownId,
         itemId: item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), itemName: item.name }]
     })
-  }).sort((a, b) => a.megaId.localeCompare(b.megaId))
-  for (const entry of roster.filter((pokemon) => pokemon.category === 'mega')) {
-    if (links.filter((link) => link.megaId === entry.showdownId).length !== 1) throw new Error(`Missing or ambiguous Mega mapping: ${entry.showdownId}`)
+  }).sort((a, b) => a.megaId.localeCompare(b.megaId) || a.baseId.localeCompare(b.baseId))
+  const linkedMegas = new Set(links.map((link) => link.megaId))
+  for (const entry of roster) {
+    if (entry.category === 'mega' && !linkedMegas.has(entry.showdownId)) throw new Error(`Missing or ambiguous Mega mapping: ${entry.showdownId}`)
   }
   return links
+}
+
+export function getMegaStonePairs(items) {
+  return Object.values(items).flatMap(itemMegaPairs)
 }
 
 export function getLearnedMoves(id, pokedex, learnsets, visited = new Set()) {
@@ -60,8 +70,14 @@ export function getLearnedMoves(id, pokedex, learnsets, visited = new Set()) {
   throw new Error(`Missing Champions learnset: ${id}`)
 }
 
-export function buildRoster(pokedex, formats, abilityText, learnsets, { excludedTags = ['Mythical', 'Restricted Legendary'] } = {}) {
+export function buildRoster(pokedex, formats, abilityText, learnsets, { excludedTags = ['Mythical', 'Restricted Legendary'], megaStonePairs = [] } = {}) {
   const cosmetics = new Set(Object.values(pokedex).flatMap((entry) => entry.cosmeticFormes ?? []).map(toId))
+  const megaDestinations = new Map()
+  for (const [base, mega] of megaStonePairs) {
+    const id = toId(base)
+    if (!megaDestinations.has(id)) megaDestinations.set(id, new Set())
+    megaDestinations.get(id).add(toId(mega))
+  }
   const seenForms = new Set()
   return Object.entries(pokedex).flatMap(([id, species]) => {
     const format = formats[id] ?? {}
@@ -79,6 +95,7 @@ export function buildRoster(pokedex, formats, abilityText, learnsets, { excluded
       getLearnedMoves(id, pokedex, learnsets),
       // Battle states can change ability/move behaviour without changing their names.
       species.battleOnly ? id : null,
+      [...(megaDestinations.get(id) ?? [])].sort(),
     ])
     if (seenForms.has(signature)) return []
     seenForms.add(signature)

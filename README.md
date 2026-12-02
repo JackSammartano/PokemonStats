@@ -1,6 +1,6 @@
 # PokemonStats
 
-Frontend React + Vite per consultare Regulation Set M-C, con dati Pokémon Showdown e immagini locali versionate. Il catalogo completo è disponibile senza attendere PokéAPI.
+Frontend React + Vite per consultare Regulation Set M-D, con dati Pokémon Showdown e immagini locali versionate. Il catalogo completo è disponibile senza attendere PokéAPI.
 
 ## Missione e principi di sviluppo
 
@@ -16,7 +16,7 @@ di aggiornamento è descritta in [docs/regulations.md](docs/regulations.md).
 
 ## Funzionalita
 
-- Roster Regulation Set M-C generato da Pokémon Showdown, con Pokémon base, forme funzionali e Mega Evolutions.
+- Roster Regulation Set M-D generato da Pokémon Showdown, con Pokémon base, forme funzionali e Mega Evolutions.
 - Ricerca testuale, filtro per tipo e filtro per categoria.
 - Pulsante `Aggiungi` su ogni Pokémon per scegliere Mia squadra, Squadra avversaria o il primo slot libero di Confronta.
 - Stats base, tipi, debolezze difensive e abilita con descrizione.
@@ -56,27 +56,27 @@ npm run build
 ## Dati
 
 La regulation attiva è configurata in `config/regulations.json`. Per aggiornare
-fonti, snapshot, immagini e verificare il sito: `npm run data:update -- mc`.
-Procedura per la prossima regulation, confronto M-B → M-C e limiti della copertura
+fonti, snapshot, immagini e verificare il sito: `npm run data:update -- md`.
+Procedura per la prossima regulation, confronto tra versioni e limiti della copertura
 in [docs/regulations.md](docs/regulations.md).
 
 Il roster attivo è generato in `src/data/regulations/<id>.js` da un commit fissato del repository `smogon/pokemon-showdown`.
-Contiene 351 voci, comprese 82 forme Mega; le forme equivalenti per tipi, statistiche, abilità e mosse apprendibili non vengono duplicate.
+M-D contiene 383 voci, comprese 88 forme Mega. L'importazione conserva le forme con una destinazione Mega distinta.
 
-Per rigenerare M-C (Node.js 24; alias compatibile):
+Per rigenerare M-D (Node.js 24):
 
 ```bash
-npm run data:regulation-mc
+npm run data:regulation -- --regulation md
 ```
 
-Dettagli su fonti, forme e verifiche in [docs/regulation-mc.md](docs/regulation-mc.md).
+Dettagli su fonti, forme e verifiche in [docs/regulations.md](docs/regulations.md).
 Flusso delle viste e trasferimento dati in [docs/team-workspace.md](docs/team-workspace.md).
 Importazione, persistenza e riepilogo delle due squadre in [docs/showdown-team-import.md](docs/showdown-team-import.md).
 Dettagli sui quattro slot, risultati nelle due direzioni e copertura delle mosse in [docs/four-move-calculator.md](docs/four-move-calculator.md).
 La vecchia lista `src/data/regulationMb.js` resta come riferimento storico e non viene caricata dall'app.
 
 Tipi, statistiche base e identità delle abilità provengono dallo snapshot Showdown.
-Anche mosse e descrizioni di mosse, strumenti e abilità sono locali. Le 351 immagini WebP sono generate da una versione fissata di `PokeAPI/sprites`, caricate progressivamente e non richiedono accesso all'API durante la navigazione.
+Anche mosse e descrizioni di mosse, strumenti e abilità sono locali. Le immagini WebP sono generate da una versione fissata di `PokeAPI/sprites`, caricate progressivamente e non richiedono accesso all'API durante la navigazione.
 
 Per rigenerare le immagini: `npm run assets:pokemon`. Per le versioni responsive dello sfondo: `npm run assets:background -- "percorso-originale.jpg"`.
 Dettagli in [docs/pokemon-loading-rework.md](docs/pokemon-loading-rework.md), [docs/team-mega-evolutions.md](docs/team-mega-evolutions.md) e [docs/background-assets.md](docs/background-assets.md).

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { REGULATION, REGULATION_ROSTER } from './regulation.js'
+import { REGULATION, REGULATION_MEGA_EVOLUTIONS, REGULATION_ROSTER } from './regulation.js'
 import { CHAMPIONS_NATURES } from './damage/championsData.js'
 import { createDamageBuild } from './damage/championsMatchup.js'
 import { getPokemonMoveSlots, moveSetKey } from './damage/championsMoveSets.js'
@@ -57,13 +57,15 @@ export function validateSavedTeam(team) {
     if (invalidStat) fail(`${label}: SP ${invalidStat.toUpperCase()} non validi. Inserisci un intero da 0 a 32 in Configura.`)
     const total = stats.reduce((sum, stat) => sum + build.sps[stat], 0)
     if (total > 66) fail(`${label}: ${total} SP totali, massimo consentito 66. Riduci la distribuzione in Configura.`)
-    validateSavedMoves(member.moves, member.pokemonId, isSavedTeamCompatible(team))
+    const compatible = isSavedTeamCompatible(team)
+    validateSavedMoves(member.moves, member.pokemonId, compatible)
+    if (build.megaBaseId !== undefined && (!token(build.megaBaseId) || (compatible && !REGULATION_MEGA_EVOLUTIONS.some((link) => link.baseId === build.megaBaseId && link.megaId === member.pokemonId)))) fail(`${label}: forma d’origine della Mega non valida.`)
     const extraLines = build.extraLines ?? []
     if (!Array.isArray(extraLines) || extraLines.length > 40 || extraLines.some((line) => !string(line, 1000))) fail('Informazioni aggiuntive del salvataggio non valide.')
     if (build.missingFields !== undefined && (!Array.isArray(build.missingFields) || build.missingFields.some((field) => !TEAM_SET_FIELDS.includes(field)) || new Set(build.missingFields).size !== build.missingFields.length)) fail(`${label}: metadati dei campi da completare non validi.`)
     return { pokemonId: member.pokemonId, build: { level: build.level, gender: build.gender, nature: build.nature,
       item: build.item, itemName: build.itemName, ability: build.ability, abilityName: build.abilityName,
-      sps: Object.fromEntries(stats.map((stat) => [stat, build.sps[stat]])), extraLines: [...extraLines], ...(build.missingFields?.length ? { missingFields: [...build.missingFields] } : {}) }, moves: [...member.moves] }
+      sps: Object.fromEntries(stats.map((stat) => [stat, build.sps[stat]])), extraLines: [...extraLines], ...(build.missingFields?.length ? { missingFields: [...build.missingFields] } : {}), ...(build.megaBaseId ? { megaBaseId: build.megaBaseId } : {}) }, moves: [...member.moves] }
   })
   return { id: team.id, name: team.name.trim(), createdAt: team.createdAt, updatedAt: team.updatedAt,
     regulation: { id: regulation.id, label: regulation.label, format: regulation.format, commit: regulation.commit, mechanics: regulation.mechanics }, members }
@@ -97,7 +99,7 @@ export function createSavedTeam(workspace, side, name, { id = crypto.randomUUID(
     const moves = rawMoves === undefined ? getPokemonMoveSlots(workspace.moveSets, side, pokemon) : rawMoves
     return { pokemonId: pokemon.showdownId, build: { level: build.level, gender: build.gender, nature: build.nature,
       item: build.item, itemName: build.itemName ?? '', ability: build.ability, abilityName: build.abilityName ?? '',
-      sps: { ...build.sps }, extraLines: [...(build.extraLines ?? [])], ...(missingSetFields(build).length ? { missingFields: missingSetFields(build) } : {}) }, moves }
+      sps: { ...build.sps }, extraLines: [...(build.extraLines ?? [])], ...(missingSetFields(build).length ? { missingFields: missingSetFields(build) } : {}), ...(build.megaBaseId ? { megaBaseId: build.megaBaseId } : {}) }, moves }
   })
   return validateSavedTeam({ id: previous?.id ?? id, name, createdAt: previous?.createdAt ?? now, updatedAt: now, regulation: REGULATION, members })
 }

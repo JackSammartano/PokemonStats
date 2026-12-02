@@ -38,7 +38,8 @@ con `git status`. La generazione usa la rete solo per sorgenti non ancora in cac
    del formato Showdown, commit completo, mod, parent mod, famiglia delle meccaniche
    ed esclusioni verificate. Non usare `master` o nomi di branch come commit.
 2. Eseguire `npm run data:regulation -- --regulation md` per generare lo snapshot
-   senza attivarlo. `md` è un esempio: non è configurata finché mancano fonti verificate.
+   senza attivarlo. L'importazione conserva le forme con destinazioni Mega distinte
+   e filtra le mosse marcate come non standard nel mod della regulation.
 3. Eseguire `npm run data:diff -- mc md`. Esaminare aggiunte, rimozioni e modifiche
    a Pokémon, learnset, mosse, oggetti, Mega e copertura del motore.
 4. Quando dati e regole sono stati verificati, eseguire `npm run data:update -- md`.
@@ -84,7 +85,7 @@ le sue lacune non vengono interpretate come assenza dell'effetto nel gioco.
 Dettagli sul motore, sulle fonti e sui confronti in [damage-coverage.md](damage-coverage.md).
 
 `npm run data:check -- --complete` restituisce errore se rimangono voci
-non coperte/non classificate. Il controllo passa per M-C ed è obbligatorio in
+non coperte/non classificate. Il controllo passa per M-D ed è obbligatorio in
 `verify`, `data:update` e Pages: una nuova regulation non può essere pubblicata
 con abilità o oggetti ancora da revisionare. La copertura dichiarata non sostituisce
 la verifica delle interazioni nelle fonti e nei test.
@@ -169,6 +170,38 @@ condiviso: durante la prova i file della regulation attiva cambiano temporaneame
 
 Risultati verificati: M-B 318 forme, 496 mosse, 148 oggetti; M-C 351 forme,
 510 mosse, 166 oggetti. Il confronto include le sei Mega introdotte da M-C.
+
+## Regulation M-D
+
+Lo snapshot usa Showdown `fa76963dc18f29769c412915476caec2864aff5a`.
+Il mod Champions non definisce esplicitamente i learnset di Greninja-Bond e
+Tatsugiri Stretchy. `requireModLearnsets` richiede per queste forme una voce
+del mod oppure una verifica separata della stessa revisione e dello stesso
+formato. Il file [verified-learnsets-md.json](../scripts/data/verified-learnsets-md.json)
+registra gli esiti di `TeamValidator.validateTeam` per
+`gen9championsvgc2026regmd`. Il controllo segnala le voci prive di evidenza in
+`unverifiedLearnsets` e blocca l'attivazione.
+
+Il test usa una squadra con Pelipper, Arcanine, Garchomp, Incineroar e Charizard,
+tutti con Protect, natura neutra e 2 SP in HP. Il sesto slot prova una mossa
+alla volta tra le 951 voci esistenti con numero positivo del Dex Showdown,
+con e senza megapietra. Greninja con Battle Bond al maschile accetta 58 mosse,
+Tatsugiri Stretchy con Commander ne accetta 31. I riscontri campione nel
+validatore server concordano, inclusi Pound e Counter per Greninja-Bond e
+l'esclusione di Triple Axel per Tatsugiri Stretchy.
+
+Se il commit cambia, una lista verificata per una revisione precedente perde
+validità. Se il nuovo mod contiene i learnset espliciti, la pipeline usa quelli.
+Altrimenti rigenerare il file con il validatore della nuova revisione. Il file
+versionato permette il normale import offline senza avviare il simulatore.
+
+L'import Showdown riconosce Greninja-Bond anche quando la testata usa Greninja e
+la sezione Ability riporta Battle Bond. Per Rock Slide il testo importato
+ricalca la probabilità di tentennamento del callback, pari al 20% secondo il
+[bilanciamento ufficiale](https://champions-news.pokemon-home.com/en/page/877.html).
+Le 34 aggiunte di mosse annunciate sono coperte dai test, insieme alla
+verifica dei due learnset. Confrontare con `npm run data:diff -- mc md` e
+`node --test scripts/regulation-md.test.mjs`.
 
 ## Salvataggi
 

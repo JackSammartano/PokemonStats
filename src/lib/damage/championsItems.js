@@ -255,8 +255,8 @@ export function getItemAttackMods({ attacker, move }) {
   return []
 }
 
-export function getItemDefenseMods({ defender, move }) {
-  if (toId(defender.item) === 'assault-vest' && move.category === 'special' && move.overrideDefensiveStat !== 'def') {
+export function getItemDefenseMods({ defender, move, defenseStat = move.overrideDefensiveStat ?? (move.category === 'physical' ? 'def' : 'spd') }) {
+  if (toId(defender.item) === 'assault-vest' && defenseStat === 'spd') {
     return [6144]
   }
 

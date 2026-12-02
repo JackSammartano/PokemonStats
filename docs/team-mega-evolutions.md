@@ -2,11 +2,14 @@
 
 Le card di entrambe le squadre mostrano `M` sotto `i` quando il Pokémon tiene
 la propria megapietra. Il pulsante sostituisce il membro nello stesso slot;
-la Mega mostra `m` per tornare alla forma di partenza. Le Mega importate
-direttamente possono tornare alla base anche senza uno stato precedente.
+la Mega mostra `m` per tornare alla forma di partenza. Una Mega con una sola
+forma base può tornarvi anche dopo un'importazione diretta. Quando più forme
+base condividono la stessa Mega, il cambio registra l'origine nella build e
+la conserva nei salvataggi e nei backup JSON. Il ritorno richiede questa
+informazione se la Mega è stata aggiunta direttamente.
 
 La relazione è generata da `megaStone` nella fonte Showdown fissata del progetto,
-con `npm run data:regulation-mc`, e salvata in `src/data/megaEvolutions.js`.
+con `npm run data:regulation`, e salvata nello snapshot della regulation.
 Copre tutte le 82 Mega M-C, incluse Z, X/Y, i due Meowstic e Floette Eternal.
 Non viene dedotta dal nome della pietra o dal numero Pokédex.
 

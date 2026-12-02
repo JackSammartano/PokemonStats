@@ -14,6 +14,15 @@ function compareEntries(before, after, identity) {
   }
 }
 
+function groupMegaLinks(links) {
+  const byMega = new Map()
+  for (const link of links) {
+    if (!byMega.has(link.megaId)) byMega.set(link.megaId, [])
+    byMega.get(link.megaId).push(link)
+  }
+  return [...byMega]
+}
+
 export function compareRegulations(before, after) {
   return {
     from: before.source.label, to: after.source.label,
@@ -21,7 +30,7 @@ export function compareRegulations(before, after) {
     moves: compareEntries(Object.entries(before.moves), Object.entries(after.moves), ([id]) => id),
     items: compareEntries(before.items, after.items, (entry) => entry.id),
     learnsets: compareEntries(Object.entries(before.learnsets), Object.entries(after.learnsets), ([id]) => id),
-    megaEvolutions: compareEntries(before.megaEvolutions, after.megaEvolutions, (entry) => entry.megaId),
+    megaEvolutions: compareEntries(groupMegaLinks(before.megaEvolutions), groupMegaLinks(after.megaEvolutions), ([id]) => id),
     abilityMechanics: compareEntries(Object.entries(before.abilityMechanics), Object.entries(after.abilityMechanics), ([id]) => id),
     targetCoverage: getCoverage(after),
   }

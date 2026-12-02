@@ -1,6 +1,23 @@
 {
-  "active": "mc",
+  "active": "md",
   "regulations": {
+    "md": {
+      "label": "M-D",
+      "formatName": "[Gen 9 Champions] VGC 2026 Reg M-D",
+      "format": "gen9championsvgc2026regmd",
+      "mod": "champions",
+      "parents": [],
+      "commit": "fa76963dc18f29769c412915476caec2864aff5a",
+      "mechanics": "champions",
+      "requireModLearnsets": [
+        "greninjabond",
+        "tatsugiristretchy"
+      ],
+      "excludedTags": [
+        "Mythical",
+        "Restricted Legendary"
+      ]
+    },
     "mc": {
       "label": "M-C",
       "formatName": "[Gen 9 Champions] VGC 2026 Reg M-C",

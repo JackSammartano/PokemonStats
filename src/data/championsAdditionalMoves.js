@@ -1,5 +1,14 @@
 // Reviewed against Showdown @ 1636bf6d0848fb3c9330576963a647d4e179d278. Damage formulas and conditions are implemented in the Champions engine.
 export const CHAMPIONS_ADDITIONAL_MOVES = {
+  // Reviewed against the M-D Showdown revision.
+  'crush-grip': { name: 'Crush Grip', type: 'normal', category: 'physical', basePower: 0, target: 'normal', flags: { contact: 1, protect: 1, mirror: 1, metronome: 1 } },
+  'dragon-energy': { name: 'Dragon Energy', type: 'dragon', category: 'special', basePower: 150, target: 'allAdjacentFoes', flags: { protect: 1, mirror: 1 } },
+  'luster-purge': { name: 'Luster Purge', type: 'psychic', category: 'special', basePower: 95, target: 'normal', flags: { protect: 1, mirror: 1, metronome: 1 }, hasSecondary: true, secondaries: [{ chance: 50, boosts: { spd: -1 } }] },
+  'magma-storm': { name: 'Magma Storm', type: 'fire', category: 'special', basePower: 100, target: 'normal', flags: { protect: 1, mirror: 1, metronome: 1 } },
+  'mist-ball': { name: 'Mist Ball', type: 'psychic', category: 'special', basePower: 95, target: 'normal', flags: { protect: 1, mirror: 1, bullet: 1 }, hasSecondary: true, secondaries: [{ chance: 50, boosts: { spa: -1 } }] },
+  'order-up': { name: 'Order Up', type: 'dragon', category: 'physical', basePower: 80, target: 'normal', flags: { protect: 1 }, hasSheerForceBoost: true },
+  pound: { name: 'Pound', type: 'normal', category: 'physical', basePower: 40, target: 'normal', flags: { contact: 1, protect: 1, mirror: 1, metronome: 1 } },
+  'thunder-cage': { name: 'Thunder Cage', type: 'electric', category: 'special', basePower: 80, target: 'normal', flags: { protect: 1, mirror: 1, metronome: 1 } },
   "accelerock": {
     "name": "Accelerock",
     "type": "rock",

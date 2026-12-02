@@ -85,7 +85,8 @@ export function prepareChampionsMove(original, attacker, defender, field) {
     case 'round': move.basePower *= conditions.allyUsedRound ? 2 : 1; break
     case 'stomping-tantrum': case 'temper-flare': move.basePower *= conditions.failedLastTurn ? 2 : 1; break
     case 'hex': case 'infernal-parade': move.basePower *= defender.status ? 2 : 1; break
-    case 'eruption': case 'water-spout': move.basePower = Math.max(1, Math.floor(150 * hp(attacker) / attacker.stats.hp)); break
+    case 'dragon-energy': case 'eruption': case 'water-spout': move.basePower = Math.max(1, Math.floor(150 * hp(attacker) / attacker.stats.hp)); break
+    case 'crush-grip': move.basePower = Math.floor(Math.floor((120 * 100 * Math.floor(hp(defender) * 4096 / defender.stats.hp) + 2047) / 4096) / 100) || 1; break
     case 'hard-press': move.basePower = Math.floor(Math.floor((10000 * Math.floor(hp(defender) * 4096 / defender.stats.hp) + 2047) / 4096) / 100) || 1; break
     case 'stored-power': case 'power-trip': move.basePower = 20 + 20 * Object.values(attacker.boosts ?? {}).reduce((sum, boost) => sum + Math.max(0, boost), 0); break
     case 'last-respects': move.basePower = 50 * (1 + conditions.alliesFainted); break

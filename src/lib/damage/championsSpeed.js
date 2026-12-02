@@ -19,6 +19,7 @@ export function getEffectiveSpeed(stat, build, weather = '') {
     || (ability === 'slush-rush' && weather === 'Snow')) modifier *= 2
   const status = build.status || (build.burned ? 'brn' : '')
   if (ability === 'quick-feet' && status) modifier *= 1.5
+  if (ability === 'slow-start' && build.slowStartActive !== false) modifier *= 0.5
   if (ability === 'unburden' && (build.abilityOn || build.unburdenActive) && !build.item && !build.heldItem) modifier *= 2
   if (ability === 'surge-surfer' && build.terrain === 'Electric') modifier *= 2
   if (build.tailwind) modifier *= 2

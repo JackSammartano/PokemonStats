@@ -150,3 +150,22 @@ node scripts/check-damage-parity.mjs --fixtures
 Il comando fallisce in presenza di differenze; registrare nuove fixture non deve
 sostituire l'indagine sulla causa di una regressione. Eseguire infine `npm run verify`
 e la simulazione storica `npm run data:simulate -- mb mc --offline`.
+## Scenari M-D del calcolatore
+
+Lo snapshot attivo contiene 341 mosse offensive e 178 oggetti. Verificare
+la copertura della revisione con `npm run data:check -- --details`.
+
+Il risultato del calcolatore riguarda il danno ai Pokémon selezionati nel turno
+impostato. In Doubles, **Commander** su Dondozo aggiunge +2 alle cinque
+statistiche. Se Tatsugiri è nella bocca di Dondozo, selezionare Dondozo come
+bersaglio. Gli aumenti di **Order Up** già avvenuti si riportano nei boost
+iniziali. Per **Download** in Doubles si seleziona l'aumento determinato dalle
+difese dei due avversari. Per **Costar** si indicano gli stadi copiati
+dall'alleato. Il controllo di critico rimane la scelta per il colpo considerato.
+
+La condizione **Sostituto attivo a HP pieni** usa un quarto degli HP massimi
+del difensore. Stalwart, quando la revisione lo prevede, può oltrepassarlo.
+Fire Boost è selezionabile per le Mega la cui forma base può attivare Flash Fire
+nella revisione che conserva il potenziamento. **Color Change** usa il tipo già
+assunto prima dell'attacco corrente. La condizione di **Storm Drain** indica
+che un alleato può ricevere la mossa Acqua mirata al Pokémon selezionato.

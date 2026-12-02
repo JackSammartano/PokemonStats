@@ -175,7 +175,7 @@ export function calculateChampionsDamage(input) {
   if (move.id === 'dragon-darts' && conditions.splitDarts && field.gameType === 'Doubles') hits = 1
   const parental = move.category !== 'status' && toId(attacker.ability) === 'parental-bond' && !move.multihit && !move.hitPowers && !isSpreadMove(field, move) && !move.flags?.noparentalbond && !move.flags?.charge && !move.flags?.futuremove
   if (parental) hits = 2
-  const locked = { ...rawMove, type: move.type, category: move.category, target: move.target, priority: move.priority, flags: move.flags, scrappy: rawMove.scrappy, ateAbility: rawMove.ateAbility, sequenceLocked: true,
+  const locked = { ...rawMove, type: move.type, category: move.category, target: move.target, priority: move.priority, flags: move.flags, scrappy: rawMove.scrappy, ateAbility: rawMove.ateAbility, infiltrates: move.infiltrates, sequenceLocked: true,
     ...( ['weather-ball', 'terrain-pulse'].includes(move.id) ? { basePower: move.basePower } : {}) }
   const evaluate = (a, d, f, index) => {
     const activeDefender = effectiveDefender(a, d)
@@ -184,6 +184,12 @@ export function calculateChampionsDamage(input) {
     if (move.id === 'triple-axel') hitMove.basePower = 20 * (index + 1)
     hitMove.parentalChild = parental && index === 1
     hitMove.protectedItem = isMatchingMegaStone(d)
+    if (f.gameType === 'Doubles' && f.defenderSide?.isStormDrain && hitMove.type === 'water'
+      && !hitMove.flags?.pledgecombo && ['normal', 'adjacentFoe', 'randomNormal', 'any'].includes(hitMove.target)
+      && !['stalwart', 'propeller-tail'].includes(toId(a.ability)) && toId(d.ability) !== 'storm-drain') {
+      hitMove.fixedDamage = 0
+      hitMove.failureReason = 'Storm Drain dell’alleato devia la mossa.'
+    }
     if (f.defenderSide?.isProtected && hitMove.flags?.protect && !hitMove.breaksProtect) {
       if (hitMove.flags.contact && ['unseen-fist', 'piercing-drill'].includes(toId(a.ability))) hitMove.protectQuarter = true
       else { hitMove.fixedDamage = 0; hitMove.failureReason = 'Il bersaglio è protetto.' }
@@ -198,7 +204,7 @@ export function calculateChampionsDamage(input) {
     result.abilityIgnored = activeDefender !== d
     return result
   }
-  const sequence = hits > 1 || ['sturdy', 'disguise', 'cheek-pouch'].includes(toId(defender.ability)) || ['focus-sash', 'focus-band'].includes(defender.item)
+  const sequence = hits > 1 || defender.substituteHp > 0 || ['sturdy', 'disguise', 'cheek-pouch'].includes(toId(defender.ability)) || ['focus-sash', 'focus-band'].includes(defender.item)
   let result = sequence ? runDamageSequence({ attacker, defender, field, move, hits, evaluate }) : evaluate(attacker, defender, field, 0)
   if (!sequence && move.noFaint) {
     const damage = result.damage.map((amount) => Math.min(amount, Math.max(0, (defender.currentHp ?? defender.stats.hp) - 1)))
@@ -273,7 +279,7 @@ function calculateSingleChampionsDamage({
     131072,
   )
   const defenseMod = chainMods(
-    [...getAbilityDefenseMods({ defender, move: resolvedMove, field }), ...getItemDefenseMods({ defender, move: resolvedMove })],
+    [...getAbilityDefenseMods({ defender, move: resolvedMove, field }), ...getItemDefenseMods({ defender, move: resolvedMove, defenseStat })],
     410,
     131072,
   )

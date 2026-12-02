@@ -15,7 +15,7 @@ import { getPokemonMoveSlots } from '../lib/damage/championsMoveSets.js'
 import { calculateMoveRows, getBaseStats, getBuildStats } from '../lib/damage/championsMatchup.js'
 import { describeTypeEffectiveness } from '../lib/typeLabels.js'
 import { getMoveConditionFields } from '../lib/damage/championsMoveConditions.js'
-import { BATTLE_CONDITION_FIELDS } from '../lib/damage/championsBattleConditions.js'
+import { BATTLE_CONDITION_FIELDS, canRetainFireBoost } from '../lib/damage/championsBattleConditions.js'
 import { getEffectiveAbility } from '../lib/damage/championsBattle.js'
 import { missingSetFields, missingSetLabel } from '../lib/teamCompleteness.js'
 
@@ -179,7 +179,9 @@ function PokemonBuildControls({ side, label, pokemon, roster, build, effectiveAb
       </select></label>
       <details><summary>Situazione del Pokémon e supporti</summary>
         <label className="select-field"><span>HP attuali</span><input aria-label={`${label} HP attuali`} type="number" min="1" max={stats?.hp ?? 1} value={build.currentHp == null ? stats?.hp ?? '' : Math.min(build.currentHp, stats?.hp ?? 1)} onChange={(event) => { const hp = Number(event.target.value); onChange({ currentHp: hp >= (stats?.hp ?? 1) ? null : Math.max(1, hp) }) }} /></label>
-        {BATTLE_CONDITION_FIELDS.filter((condition) => (!condition.abilities || condition.abilities.includes(build.ability) || condition.abilities.includes(effectiveAbility)) && (!condition.items || condition.items.includes(build.item))).map((condition) => {
+        {BATTLE_CONDITION_FIELDS.filter((condition) => (!condition.abilities || condition.abilities.includes(build.ability) || condition.abilities.includes(effectiveAbility))
+          && (!condition.items || condition.items.includes(build.item)) && (!condition.species || condition.species.includes(pokemon?.showdownId))
+          && (!condition.megaFireBoost || canRetainFireBoost(pokemon?.showdownId))).map((condition) => {
           const value = build[condition.key] ?? condition.default
           const label = condition.key === 'abilityOn' ? ({ 'flash-fire': 'Flash Fire attivata da un attacco Fuoco', analytic: 'Agisce dopo tutti gli altri Pokémon', plus: 'Alleato con Plus o Minus attivo', minus: 'Alleato con Plus o Minus attivo', unburden: 'Unburden attivata dalla perdita dell’oggetto', 'zero-to-hero': 'È già uscito dal campo (Hero)' })[effectiveAbility] : condition.label
           return <label className="select-field" key={condition.key}><span>{label}</span>

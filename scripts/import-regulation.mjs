@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import vm from 'node:vm'
 import { createHash } from 'node:crypto'
-import { buildMegaEvolutionLinks, buildRoster, getLearnedMoves, mergeLearnsets } from './import-regulation-mc.mjs'
+import { buildMegaEvolutionLinks, buildRoster, getLearnedMoves, getMegaStonePairs, mergeLearnsets } from './import-regulation-mc.mjs'
 import { configPath, readRegulationConfig, root } from './regulation-config.mjs'
 
 const moveId = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -22,7 +22,14 @@ export function getShortDescription(entry, text, mods = []) {
 }
 
 export function getMovePresentationMetadata(move, text, mods = []) {
-  const metadata = { accuracy: move.accuracy, shortDesc: getShortDescription(move, text, mods) }
+  const shortDesc = getShortDescription(move, text, mods)
+  const flinch = (move.secondaries ?? [move.secondary]).find((effect) => effect?.volatileStatus === 'flinch')
+  const metadata = {
+    accuracy: move.accuracy,
+    shortDesc: Number.isInteger(flinch?.chance)
+      ? shortDesc.replace(/\b\d+% chance to make (.+?) flinch\b/, `${flinch.chance}% chance to make $1 flinch`)
+      : shortDesc,
+  }
   if (move.damage || move.damageCallback) metadata.fixedDamage = move.damage ?? true
   if (move.basePowerCallback || move.onBasePower) metadata.variablePower = true
   return metadata
@@ -95,6 +102,11 @@ export function validateSnapshot(snapshot) {
   }
   const itemIds = new Set(items.map((item) => item.id))
   if (itemIds.size !== items.length) throw new Error('Duplicate items')
+  if (source.requireModLearnsets?.length && (!Array.isArray(snapshot.unverifiedLearnsets)
+    || snapshot.unverifiedLearnsets.some((id) => !source.requireModLearnsets.includes(id))
+    || source.requireModLearnsets.some((id) => !roster.some(({ showdownId }) => showdownId === id)))) {
+    throw new Error('Invalid Champions learnset verification report')
+  }
   for (const pokemon of roster) {
     if (Object.keys(pokemon.baseStats).length !== 6 || Object.values(pokemon.baseStats).some((stat) => !Number.isInteger(stat) || stat <= 0)) throw new Error(`Invalid stats: ${pokemon.showdownId}`)
     if (!learnsets[pokemon.showdownId]?.length || learnsets[pokemon.showdownId].some((id) => !moves[id])) throw new Error(`Invalid learnset: ${pokemon.showdownId}`)
@@ -103,12 +115,45 @@ export function validateSnapshot(snapshot) {
       const mechanics = abilityMechanics?.[moveId(ability.name)]
       if (!mechanics || !/^[a-f0-9]{64}$/.test(mechanics.fingerprint)) throw new Error(`Missing ability mechanics: ${ability.name}`)
     }
-    if (pokemon.category === 'mega' && megaEvolutions.filter((link) => link.megaId === pokemon.showdownId).length !== 1) throw new Error(`Missing Mega link: ${pokemon.showdownId}`)
+    if (pokemon.category === 'mega' && !megaEvolutions.some((link) => link.megaId === pokemon.showdownId)) throw new Error(`Missing Mega link: ${pokemon.showdownId}`)
   }
+  const baseAndStone = new Set()
+  const stoneByMega = new Map()
   for (const link of megaEvolutions) {
-    if (!itemIds.has(link.itemId) || !roster.some((entry) => entry.showdownId === link.baseId) || !roster.some((entry) => entry.showdownId === link.megaId)) throw new Error(`Invalid Mega link: ${link.megaId}`)
+    if (!itemIds.has(link.itemId) || !roster.some((entry) => entry.showdownId === link.baseId && entry.category !== 'mega') || !roster.some((entry) => entry.showdownId === link.megaId && entry.category === 'mega')) throw new Error(`Invalid Mega link: ${link.megaId}`)
+    const key = `${link.baseId}:${link.itemId}`
+    if (baseAndStone.has(key) || (stoneByMega.has(link.megaId) && stoneByMega.get(link.megaId) !== link.itemId)) throw new Error(`Ambiguous Mega link: ${link.megaId}`)
+    baseAndStone.add(key)
+    stoneByMega.set(link.megaId, link.itemId)
   }
   return snapshot
+}
+
+export function assertVerifiedLearnsets(snapshot) {
+  if (snapshot.unverifiedLearnsets?.length) throw new Error(`Champions learnsets not yet verified: ${snapshot.unverifiedLearnsets.join(', ')}`)
+}
+
+async function readValidatorLearnsets(regulation, modLearnsetIds, moves) {
+  const pending = regulation.requireModLearnsets?.filter((id) => !modLearnsetIds.has(id)) ?? []
+  if (!pending.length) return new Map()
+  const path = new URL(`scripts/data/verified-learnsets-${regulation.id}.json`, root)
+  let fixture
+  try { fixture = JSON.parse(await readFile(path, 'utf8')) }
+  catch (error) { if (error.code === 'ENOENT') return new Map(); throw error }
+  if (fixture?.commit !== regulation.commit || fixture.format !== regulation.format) return new Map()
+  if (!Number.isInteger(fixture.inputMoveCount) || fixture.inputMoveCount < 1 || !fixture.learnsets || typeof fixture.learnsets !== 'object') throw new Error('Invalid Showdown validator fixture')
+  const verified = new Map()
+  for (const id of pending) {
+    if (!Object.hasOwn(fixture.learnsets, id)) continue
+    const accepted = fixture.learnsets[id]
+    if (!Array.isArray(accepted) || !accepted.length || accepted.length > fixture.inputMoveCount
+      || new Set(accepted).size !== accepted.length
+      || accepted.some((move) => typeof move !== 'string' || !moves[move]?.name || moves[move].isNonstandard)) {
+      throw new Error(`Invalid Showdown validator learnset: ${id}`)
+    }
+    verified.set(id, Object.fromEntries(accepted.map((move) => [move, true])))
+  }
+  return verified
 }
 
 export async function generateSnapshot(regulation, { offline = false } = {}) {
@@ -123,6 +168,7 @@ export async function generateSnapshot(regulation, { offline = false } = {}) {
     read('data/text/items.ts', 'ItemsText'),
   ])
   let formats = {}, learnsets = baseLearnsets, moves = baseMoves, items = baseItems
+  const modLearnsetIds = new Set()
   let abilities = baseAbilities
   const mods = [...regulation.parents, regulation.mod]
   for (const [index, mod] of mods.entries()) {
@@ -138,11 +184,21 @@ export async function generateSnapshot(regulation, { offline = false } = {}) {
     ])
     formats = mergeLearnsets(formats, modFormats)
     learnsets = mergeLearnsets(learnsets, modLearnsets)
+    for (const [id, entry] of Object.entries(modLearnsets)) {
+      if (entry?.learnset) modLearnsetIds.add(id)
+      else if (entry === null || !entry?.inherit) modLearnsetIds.delete(id)
+    }
     moves = mergeLearnsets(moves, modMoves)
     items = mergeLearnsets(items, modItems)
     if (modAbilities) abilities = mergeLearnsets(abilities, modAbilities)
   }
-  const roster = buildRoster(pokedex, formats, abilityText, learnsets, { excludedTags: regulation.excludedTags })
+  const validatorLearnsets = await readValidatorLearnsets(regulation, modLearnsetIds, moves)
+  for (const [id, learnset] of validatorLearnsets) learnsets[id] = { ...learnsets[id], learnset }
+  const roster = buildRoster(pokedex, formats, abilityText, learnsets, { excludedTags: regulation.excludedTags, megaStonePairs: getMegaStonePairs(items) })
+  if (roster.some(({ showdownId }) => showdownId === 'greninjabond')) {
+    const greninja = roster.find(({ showdownId }) => showdownId === 'greninja')
+    if (greninja) greninja.abilities = greninja.abilities.filter(({ id }) => id !== 'battlebond')
+  }
   const teamMoves = {}, teamLearnsets = {}, abilityMechanics = {}
   for (const entry of roster) {
     for (const ability of entry.abilities) {
@@ -155,9 +211,11 @@ export async function generateSnapshot(regulation, { offline = false } = {}) {
         flags: implementation.flags ?? {},
       }
     }
-    teamLearnsets[entry.showdownId] = getLearnedMoves(entry.showdownId, pokedex, learnsets).map((id) => {
+    teamLearnsets[entry.showdownId] = getLearnedMoves(entry.showdownId, pokedex, learnsets).flatMap((id) => {
       const move = moves[id]
       if (!move?.name) throw new Error(`Missing move: ${id}`)
+      // Forms with a base-game learnset can still list moves unavailable in Champions.
+      if (move.isNonstandard) return []
       const key = moveId(move.name)
       teamMoves[key] = { name: move.name, type: move.type.toLowerCase(), category: move.category.toLowerCase(), basePower: move.basePower ?? 0,
         target: move.target, flags: move.flags ?? {}, ...(move.multihit ? { multihit: move.multihit } : {}),
@@ -172,11 +230,12 @@ export async function generateSnapshot(regulation, { offline = false } = {}) {
       if (move.self?.boosts) teamMoves[key].selfBoosts = move.self.boosts
       if (move.secondary || move.secondaries) teamMoves[key].secondaries = move.secondaries ?? [move.secondary]
       teamMoves[key].presentation = getMovePresentationMetadata(move, moveText[id], mods)
-      return key
+      return [key]
     })
     entry.weightkg = pokedex[entry.showdownId].weightkg
     if (pokedex[entry.showdownId].battleOnly) entry.battleOnly = pokedex[entry.showdownId].battleOnly
   }
+  const unverifiedLearnsets = regulation.requireModLearnsets?.filter((id) => !modLearnsetIds.has(id) && !validatorLearnsets.has(id)) ?? []
   return validateSnapshot({
     source: { ...regulation, repository: 'https://github.com/smogon/pokemon-showdown' }, roster,
     moves: Object.fromEntries(Object.entries(teamMoves).sort(([a], [b]) => a.localeCompare(b, 'en'))),
@@ -184,12 +243,14 @@ export async function generateSnapshot(regulation, { offline = false } = {}) {
     abilityMechanics: Object.fromEntries(Object.entries(abilityMechanics).sort(([a], [b]) => a.localeCompare(b, 'en'))),
     items: Object.entries(items).filter(([, item]) => item.name && !item.isNonstandard).map(([id, item]) => ({ id: moveId(item.name), name: item.name, description: getShortDescription(item, itemText[id], mods), fingerprint: fingerprintItem(item), megaStone: Boolean(item.megaStone), flingPower: item.fling?.basePower ?? 0, isBerry: Boolean(item.isBerry) })).sort((a, b) => a.name.localeCompare(b.name, 'en')),
     megaEvolutions: buildMegaEvolutionLinks(roster, items),
+    ...(regulation.requireModLearnsets?.length ? { unverifiedLearnsets } : {}),
   })
 }
 
 export async function importRegulation({ id, activate = false, offline = false } = {}) {
   const { config, regulation } = await readRegulationConfig(id)
   const snapshot = await generateSnapshot(regulation, { offline })
+  if (activate) assertVerifiedLearnsets(snapshot)
   await mkdir(new URL('src/data/regulations/', root), { recursive: true })
   const { learnsets, ...data } = snapshot
   await writeAtomic(new URL(`src/data/regulations/${regulation.id}-learnsets.js`, root), `// Generated from pinned Showdown sources. MIT; see docs/licenses/pokemon-showdown.txt.\nexport default ${JSON.stringify(learnsets)}\n`)

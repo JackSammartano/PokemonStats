@@ -63,6 +63,8 @@ function afterHit(attacker, defender, move, field, amount, index) {
     const item = attacker.item
     if (berryIds.has(item)) eatBerry(defender, item)
     if (item === 'light-ball') status(defender, 'par', field, attacker)
+    if (item === 'flame-orb') status(defender, 'brn', field, attacker)
+    if (item === 'toxic-orb') status(defender, 'tox', field, attacker)
     if (item === 'white-herb') for (const stat of Object.keys(defender.boosts)) defender.boosts[stat] = Math.max(0, defender.boosts[stat])
   }
   if (move.id === 'clear-smog') for (const stat of Object.keys(defender.boosts)) defender.boosts[stat] = 0
@@ -74,6 +76,11 @@ function afterHit(attacker, defender, move, field, amount, index) {
   if (contact && defender.item === 'rocky-helmet') indirectDamage(attacker, attacker.stats.hp / 6)
   if (contact && defendingAbility === 'gooey') applyStatChanges(attacker, { spe: -1 }, true, { source: defender })
   if (defendingAbility === 'stamina') applyStatChanges(defender, { def: 1 })
+  if (!move.abilityIgnored && defendingAbility === 'water-compaction' && move.type === 'water') applyStatChanges(defender, { def: 2 })
+  if (defender.item === 'weakness-policy' && defender.currentHp > 0 && move.fixedDamage === undefined && move.effectiveness > 1) {
+    consume(defender)
+    applyStatChanges(defender, { atk: 2, spa: 2 })
+  }
   if (defendingAbility === 'weak-armor' && move.category === 'physical') applyStatChanges(defender, { def: -1, spe: 2 })
   if (defendingAbility === 'justified' && move.type === 'dark') applyStatChanges(defender, { atk: 1 })
   if (defendingAbility === 'thermal-exchange' && move.type === 'fire') applyStatChanges(defender, { atk: 1 })
@@ -118,7 +125,7 @@ function afterHit(attacker, defender, move, field, amount, index) {
 }
 
 function stateKey(state) {
-  const compact = (pokemon) => [pokemon.currentHp, pokemon.item, pokemon.heldItem, pokemon.ability, pokemon.status, pokemon.boosts, pokemon.showdownId, pokemon.disguiseBusted, pokemon.unburdenActive, pokemon.types, pokemon.charged]
+  const compact = (pokemon) => [pokemon.currentHp, pokemon.item, pokemon.heldItem, pokemon.ability, pokemon.status, pokemon.boosts, pokemon.showdownId, pokemon.disguiseBusted, pokemon.unburdenActive, pokemon.types, pokemon.charged, pokemon.substituteHp]
   return JSON.stringify([compact(state.attacker), compact(state.defender), state.field.weather, state.field.weatherState, state.field.terrain])
 }
 
@@ -141,8 +148,20 @@ export function runDamageSequence({ attacker, defender, field, move, hits, evalu
       exemplar ??= result
       for (const roll of new Set(result.damage)) {
         const a = clonePokemon(state.attacker), d = clonePokemon(state.defender), f = { ...state.field }
-        const hitMove = { ...result.move, criticalHit: result.isCritical, hpBeforeHit: d.currentHp, abilityIgnored: result.abilityIgnored }
+        const hitMove = { ...result.move, criticalHit: result.isCritical, hpBeforeHit: d.currentHp, abilityIgnored: result.abilityIgnored, effectiveness: result.effectiveness }
         let amount = roll
+        if (d.substituteHp > 0 && !hitMove.flags?.bypasssub && !hitMove.infiltrates && amount > 0) {
+          const absorbed = Math.min(d.substituteHp, amount)
+          d.substituteHp -= absorbed
+          if (hitMove.recoil && toId(a.ability) !== 'rock-head') indirectDamage(a, Math.round(absorbed * hitMove.recoil[0] / hitMove.recoil[1]))
+          if (hitMove.drain && a.currentHp > 0) {
+            let recovery = Math.ceil(absorbed * hitMove.drain[0] / hitMove.drain[1])
+            if (a.item === 'big-root') recovery = pokeRound(recovery * 5324 / 4096)
+            a.currentHp = Math.min(a.stats.hp, a.currentHp + recovery)
+          }
+          add({ attacker: a, defender: d, field: f, min: state.min, max: state.max })
+          continue
+        }
         const disguise = !result.abilityIgnored && toId(d.ability) === 'disguise' && ['mimikyu', 'mimikyutotem'].includes(d.showdownId) && !d.disguiseBusted && result.effectiveness > 0 && amount > 0
         if (disguise) {
           amount = 0; d.disguiseBusted = true; d.showdownId = 'mimikyubusted'
