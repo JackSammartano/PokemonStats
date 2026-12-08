@@ -12,6 +12,49 @@ const standing = (overrides = {}) => ({ player: 'synthetic-player', name: 'Synth
 const games = [{ id: 'VGC', formats: { 'M-C': 'Regulation M-C', 'M-B': 'Regulation M-B' }, platforms: { SWITCH: 'Nintendo Switch', SIM: 'Simulator' } }]
 const response = (payload, status = 200, headers = {}) => new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json', ...headers } })
 
+test('Limitless filters inclusive UTC dates across pages and ranks by participants before date', async () => {
+  const first = Array.from({ length: 20 }, (_, index) => tournament({ id: `first-${index}`, date: '2026-10-02T18:00:00Z' }))
+  first[0].date = '2026-10-03T00:00:00Z'
+  first[1].date = '2026-10-02T23:59:59.999Z'
+  first[1].players = 30
+  const second = [tournament({ id: 'later-page', date: '2026-10-01T00:00:00Z', players: 120 }), tournament({ id: 'same-count', date: '2026-10-01T00:00:00Z', players: 30 }), tournament({ id: 'too-old', date: '2026-09-30T23:59:59.999Z', players: 999 })]
+  const calls = []
+  const client = createLimitlessClient({ fetchImpl: async (url) => {
+    calls.push(new URL(url).search)
+    return response(calls.length === 1 ? first : second)
+  } })
+  const { data } = await client.tournamentsInRange('M-C', { from: '2026-10-01', to: '2026-10-02' })
+  assert.deepEqual(data.slice(0, 3).map((row) => row.id), ['later-page', 'first-1', 'same-count'])
+  assert.equal(data.length, 21)
+  assert.deepEqual(calls, ['?game=VGC&format=M-C&limit=20&page=1', '?game=VGC&format=M-C&limit=20&page=2'])
+})
+
+test('Limitless stops at the lower date boundary only after the boundary day and deduplicates events', async () => {
+  const first = Array.from({ length: 20 }, (_, index) => tournament({ id: `first-${index}`, date: '2026-10-01T12:00:00Z' }))
+  const second = [first[19], ...Array.from({ length: 19 }, (_, index) => tournament({ id: `second-${index}`, date: '2026-09-30T23:00:00Z' }))]
+  let calls = 0
+  const client = createLimitlessClient({ fetchImpl: async () => response(++calls === 1 ? first : second) })
+  const { data } = await client.tournamentsInRange('M-C', { from: '2026-10-01', to: '2026-10-01' })
+  assert.equal(calls, 2)
+  assert.equal(data.length, 20)
+})
+
+test('Limitless scans past an observed date inversion and rejects interrupted range results', async () => {
+  const old = Array.from({ length: 20 }, (_, index) => tournament({ id: `old-${index}`, date: index === 1 ? '2026-09-30T23:00:00Z' : '2026-09-30T22:00:00Z' }))
+  const range = { from: '2026-10-01', to: '2026-10-01' }
+  let calls = 0
+  const client = createLimitlessClient({ fetchImpl: async () => ++calls === 1 ? response(old) : response([tournament({ id: 'in-range' })]) })
+  assert.deepEqual((await client.tournamentsInRange('M-C', range)).data.map((row) => row.id), ['in-range'])
+  assert.equal(calls, 2)
+
+  const controller = new AbortController()
+  const aborted = createLimitlessClient({ fetchImpl: async () => { controller.abort(); return response(old) } })
+  await assert.rejects(aborted.tournamentsInRange('M-C', range, { signal: controller.signal }), { name: 'AbortError' })
+  const failed = createLimitlessClient({ fetchImpl: async () => response({}, 429) })
+  await assert.rejects(failed.tournamentsInRange('M-C', range), /HTTP 429/)
+  await assert.rejects(failed.tournamentsInRange('M-C', { from: '2026-10-02', to: '2026-10-01' }), /Intervallo di date/)
+})
+
 test('Limitless prefers the active Champions format and ignores unconfigured formats', () => {
   const registry = normalizeLimitlessGames(games)
   assert.equal(getLimitlessFormat(registry, { label: 'M-C', mechanics: 'champions' }), 'M-C')

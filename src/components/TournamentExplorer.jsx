@@ -36,6 +36,9 @@ const loadGames = (signal) => client.games({ signal })
 export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
   const [page, setPage] = useState(1)
   const [query, setQuery] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [dateRange, setDateRange] = useState(null)
   const [playerQuery, setPlayerQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [retry, setRetry] = useState(0)
@@ -48,18 +51,36 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
     changePage(1)
   }
   const useCatalog = format === REGULATION.label
-  const listKey = format ? `${format}:${page}` : ''
-  const listLoader = useMemo(() => (signal) => client.tournaments(format, page, { signal }), [format, page])
+  const providerPage = dateRange ? 1 : page
+  const listKey = format ? `${format}:${dateRange ? `${dateRange.from}:${dateRange.to}` : providerPage}` : ''
+  const listLoader = useMemo(() => (signal) => dateRange
+    ? client.tournamentsInRange(format, dateRange, { signal })
+    : client.tournaments(format, providerPage, { signal }), [format, dateRange, providerPage])
   const listState = useProviderResult(active, listKey, listLoader, retry)
   const rows = listState?.result?.data ?? []
-  const selected = rows.find((row) => row.id === selectedId)
+  const search = query.trim().toLowerCase(), playerSearch = playerQuery.trim().toLowerCase()
+  const matchingRows = rows.filter((row) => row.name.toLowerCase().includes(search))
+  const visibleRows = dateRange ? matchingRows.slice((page - 1) * TOURNAMENT_PAGE_SIZE, page * TOURNAMENT_PAGE_SIZE) : matchingRows
+  const hasNextPage = dateRange ? matchingRows.length > page * TOURNAMENT_PAGE_SIZE : rows.length === TOURNAMENT_PAGE_SIZE
+  const selected = (dateRange ? visibleRows : rows).find((row) => row.id === selectedId)
   const eventKey = selected ? `${format}:${selected.id}` : ''
   const eventLoader = useMemo(() => (signal) => client.event(selectedId, format, { signal }), [selectedId, format])
   const eventState = useProviderResult(active, eventKey, eventLoader, retry)
   const event = eventState?.result
-  const search = query.trim().toLowerCase(), playerSearch = playerQuery.trim().toLowerCase()
   const standings = event?.standings.filter((row) => `${row.name} ${row.player} ${row.team?.map((member) => `${member.sourceName ?? ''} ${member.sourceId ?? ''} ${useCatalog ? pokemonById.get(member.showdownId)?.displayName ?? '' : ''}`).join(' ') ?? ''}`.toLowerCase().includes(playerSearch)) ?? []
-  function changePage(next) { setPage(next); setSelectedId(''); setPlayerQuery(''); setQuery('') }
+  function changePage(next) { setPage(next); setSelectedId(''); setPlayerQuery(''); if (!dateRange) setQuery('') }
+  function applyDateRange(event) {
+    event.preventDefault()
+    changePage(1)
+    setDateRange({ from, to })
+  }
+  function resetDateRange() {
+    changePage(1)
+    setQuery('')
+    setFrom('')
+    setTo('')
+    setDateRange(null)
+  }
   const refresh = () => setRetry((value) => value + 1)
 
   return <section className="competitive-workspace tournament-workspace" aria-label="Tornei Limitless">
@@ -74,14 +95,21 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
           <div className="competitive-section-heading"><h3>Tornei</h3><span>{useCatalog ? format : `Formato API Limitless: ${format}`}</span></div>
           {!useCatalog && <p className="competitive-detail-note">I tornei {REGULATION.label} non sono ancora disponibili nell’API. Puoi consultare gli eventi qui elencati con l’esportazione dei team disabilitata.</p>}
         </div>
-        <label className="tournament-search"><span>Cerca in questa pagina</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nome del torneo" /></label>
+        <div>
+          <form className="tournament-date-filter" onSubmit={applyDateRange} aria-label="Intervallo date dei tornei in UTC">
+            <label className="tournament-search"><span>Dal (UTC)</span><input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} required /></label>
+            <label className="tournament-search"><span>Al (UTC)</span><input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} required /></label>
+            <div className="tournament-date-actions"><button type="submit" className="secondary-button">Cerca</button>{(from || to || dateRange) && <button type="button" className="ghost-button" onClick={resetDateRange}>Azzera</button>}</div>
+          </form>
+          <label className="tournament-search"><span>{dateRange ? 'Cerca nei risultati per data' : 'Cerca in questa pagina'}</span><input type="search" value={query} onChange={(event) => { if (dateRange) changePage(1); setQuery(event.target.value) }} placeholder="Nome del torneo" /></label>
+        </div>
         <div className="tournament-scroll">
-          {listState?.status === 'error' ? <ProviderError error={listState.error} retry={refresh} /> : listState?.status !== 'ready' ? <p role="status">Caricamento tornei…</p> : rows.length === 0 ? <p>Nessun torneo in questa pagina.</p> : <>
-            {rows.filter((row) => row.name.toLowerCase().includes(search)).map((row) => <button type="button" className="tournament-row" key={row.id} aria-pressed={row.id === selectedId} onClick={() => { setSelectedId(row.id); setPlayerQuery('') }}><strong>{row.name}</strong><span>{dateLabel(row.date)}</span><small>{row.players} partecipanti</small></button>)}
-            {rows.length > 0 && !rows.some((row) => row.name.toLowerCase().includes(search)) && <p>Nessun risultato in questa pagina.</p>}
+          {listState?.status === 'error' ? <ProviderError error={dateRange ? `Ricerca per data interrotta. ${listState.error}` : listState.error} retry={refresh} /> : listState?.status !== 'ready' ? <p role="status">{dateRange ? 'Ricerca dei tornei nell’intervallo…' : 'Caricamento tornei…'}</p> : rows.length === 0 ? <p>{dateRange ? 'Nessun torneo nell’intervallo.' : 'Nessun torneo in questa pagina.'}</p> : <>
+            {visibleRows.map((row) => <button type="button" className="tournament-row" key={row.id} aria-pressed={row.id === selectedId} onClick={() => { setSelectedId(row.id); setPlayerQuery('') }}><strong>{row.name}</strong><span>{dateLabel(row.date)}</span><small>{row.players} partecipanti</small></button>)}
+            {matchingRows.length === 0 && <p>{dateRange ? 'Nessun torneo corrisponde al nome cercato.' : 'Nessun risultato in questa pagina.'}</p>}
           </>}
         </div>
-        <nav className="tournament-pagination" aria-label="Pagine dei tornei"><button type="button" className="secondary-button" disabled={page === 1} onClick={() => changePage(page - 1)}>Precedente</button><span>Pagina {page}</span><button type="button" className="secondary-button" disabled={listState?.status !== 'ready' || rows.length < TOURNAMENT_PAGE_SIZE} onClick={() => changePage(page + 1)}>Successiva</button></nav>
+        <nav className="tournament-pagination" aria-label="Pagine dei tornei"><button type="button" className="secondary-button" disabled={page === 1} onClick={() => changePage(page - 1)}>Precedente</button><span>Pagina {page}</span><button type="button" className="secondary-button" disabled={listState?.status !== 'ready' || !hasNextPage} onClick={() => changePage(page + 1)}>Successiva</button></nav>
       </section>
       <section className="competitive-detail tournament-detail" aria-label="Dettagli torneo" aria-busy={!!selected && eventState?.status === 'loading'}>
         {!selected ? <p className="competitive-detail-note">Scegli un torneo per consultarne classifica e team pubblicati.</p> : eventState?.status === 'error' ? <ProviderError error={eventState.error} retry={refresh} /> : !event ? <p role="status">Caricamento di {selected.name}…</p> : <>

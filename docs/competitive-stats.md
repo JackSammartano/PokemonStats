@@ -29,6 +29,15 @@ La ricerca dell’elenco riguarda la pagina corrente; la pagina successiva viene
 richiesta esplicitamente. Una pagina piena abilita Successiva, senza inventare
 un conteggio totale; l’eventuale pagina vuota permette di tornare indietro.
 
+Con **Dal** e **Al** si può cercare per data di inizio del torneo, con entrambe
+le date incluse in UTC. La ricerca scorre le pagine del formato mostrato fino
+al limite inferiore o alla fine dell’elenco, usando la cache e il budget di
+richieste del client. Se rileva date fuori ordine, prosegue fino a fine elenco.
+I risultati sono ordinati per partecipanti decrescenti e, a parità, per data
+decrescente. La ricerca per nome si applica a tutti i risultati dell’intervallo.
+Una ricerca interrotta da un errore o da un limite dell’API non restituisce
+un elenco parziale. **Azzera** ripristina la consultazione per pagina.
+
 Solo la scelta di un evento avvia `/details` e, dopo la verifica di identità,
 formato e visibilità pubblica, `/standings`. Nessuna richiesta a pairing, profili
 o fonti secondarie. L’evento mostra piattaforma Switch/simulatore, organizzatore,

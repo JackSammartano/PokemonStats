@@ -192,11 +192,32 @@ export function createLimitlessClient({ fetchImpl = fetch, now = Date.now, maxEn
     }
     return { data, retrievedAt }
   }
+  function tournaments(format, page, options) {
+    if (typeof format !== 'string' || !idPattern.test(format) || !Number.isInteger(page) || page < 1) throw new Error('Formato o pagina non validi')
+    return request(`tournaments?game=VGC&format=${encodeURIComponent(format)}&limit=${TOURNAMENT_PAGE_SIZE}&page=${page}`, (data) => normalizeTournamentList(data, format), options)
+  }
   return {
     games(options) { return request('games', normalizeLimitlessGames, options) },
-    tournaments(format, page, options) {
-      if (typeof format !== 'string' || !idPattern.test(format) || !Number.isInteger(page) || page < 1) throw new Error('Formato o pagina non validi')
-      return request(`tournaments?game=VGC&format=${encodeURIComponent(format)}&limit=${TOURNAMENT_PAGE_SIZE}&page=${page}`, (data) => normalizeTournamentList(data, format), options)
+    tournaments,
+    async tournamentsInRange(format, { from, to }, options) {
+      const start = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T23:59:59.999Z`)
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) throw new Error('Intervallo di date non valido.')
+      const matches = new Map()
+      let previousDate = Infinity, chronological = true
+      // The endpoint paginates from the most recent entries. Stop after the lower bound.
+      for (let page = 1; ; page++) {
+        const { data } = await tournaments(format, page, options)
+        options?.signal?.throwIfAborted()
+        for (const row of data) {
+          const date = Date.parse(row.date)
+          if (date > previousDate) chronological = false
+          previousDate = date
+          if (date >= start && date <= end && !matches.has(row.id)) matches.set(row.id, row)
+        }
+        if (data.length < TOURNAMENT_PAGE_SIZE || (chronological && previousDate < start)) break
+      }
+      const data = [...matches.values()].sort((a, b) => b.players - a.players || Date.parse(b.date) - Date.parse(a.date) || a.id.localeCompare(b.id))
+      return { data }
     },
     async event(id, format, options) {
       if (typeof id !== 'string' || typeof format !== 'string' || !idPattern.test(id) || !idPattern.test(format)) throw new Error('Identificativo o formato non validi')
