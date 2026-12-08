@@ -58,7 +58,11 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
 
   return <section className="competitive-workspace tournament-workspace" aria-label="Tornei Limitless">
     <div className="competitive-data-bar"><p>Pokémon Champions · {REGULATION.label} · Tornei su Limitless</p><details className="competitive-data-info"><summary>Informazioni sui dati</summary><div><p>Eventi ospitati su Limitless: la piattaforma non certifica che siano tornei ufficiali. La classifica è quella pubblicata dalla fonte e può essere parziale. Record e piazzamenti vengono conservati senza ricostruire risultati mancanti.</p><p>Team sheet pubblicati, senza aggiungere mosse, strumenti, nature o spread assenti. Le Megaevoluzioni non vengono dedotte dalle megapietre. Immagini e descrizioni locali si riferiscono alla regulation attiva.</p></div></details></div>
-    {registryState?.status === 'error' ? <ProviderError error={registryState.error} retry={refresh} /> : !registry ? <p role="status">Caricamento dei formati Limitless…</p> : !format ? <div className="competitive-empty"><p>Limitless non elenca un formato corrispondente a {REGULATION.label}.</p></div> : <div className="tournament-layout">
+    {registryState?.status === 'error' ? <ProviderError error={registryState.error} retry={refresh} /> : !registry ? <p role="status">Caricamento dei formati Limitless…</p> : !format ? <div className="competitive-empty">
+      <h3>Tornei {REGULATION.label} in attesa di disponibilità</h3>
+      <p>La vista si popolerà quando Limitless renderà disponibili i tornei {REGULATION.label} nella sua API.</p>
+      <p><a href={`${LIMITLESS_ORIGIN}/tournaments/?game=VGC`} target="_blank" rel="noreferrer">Consulta tutti i tornei VGC su Limitless</a></p>
+    </div> : <div className="tournament-layout">
       <section className="competitive-ranking tournament-list" aria-label="Elenco tornei">
         <div className="competitive-section-heading"><h3>Tornei</h3><span>{format}</span></div>
         <label className="tournament-search"><span>Cerca in questa pagina</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nome del torneo" /></label>
