@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createLimitlessClient, createLimitlessPokemonResolver, getLimitlessFormat, normalizeLimitlessGames, normalizeTournamentList, normalizeTournamentDetails, normalizeTournamentStandings } from './competitive/limitless.js'
 import { REGULATION, REGULATION_ROSTER } from './regulation.js'
+import { getRegulationHistory } from './regulationHistory.js'
 import mc from '../data/regulations/mc.js'
 
 // Synthetic contracts: no participant data or third-party team sheet is archived here.
@@ -11,13 +12,33 @@ const standing = (overrides = {}) => ({ player: 'synthetic-player', name: 'Synth
 const games = [{ id: 'VGC', formats: { 'M-C': 'Regulation M-C', 'M-B': 'Regulation M-B' }, platforms: { SWITCH: 'Nintendo Switch', SIM: 'Simulator' } }]
 const response = (payload, status = 200, headers = {}) => new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json', ...headers } })
 
-test('Limitless maps only an explicit Champions regulation from the live registry', () => {
+test('Limitless prefers the active Champions format and ignores unconfigured formats', () => {
   const registry = normalizeLimitlessGames(games)
   assert.equal(getLimitlessFormat(registry, { label: 'M-C', mechanics: 'champions' }), 'M-C')
   assert.equal(getLimitlessFormat(registry, { label: 'M-D', mechanics: 'champions' }), null)
   assert.equal(getLimitlessFormat(registry, { label: 'M-C', mechanics: 'sv' }), null)
   assert.throws(() => normalizeLimitlessGames([]))
   assert.throws(() => normalizeLimitlessGames([...games, ...games]))
+})
+test('Limitless follows the configured history and skips formats missing from the registry', () => {
+  const active = { id: 'future', label: 'N-A', mechanics: 'champions', previousRegulation: 'md' }
+  const regulations = {
+    mc: { label: 'M-C', mechanics: 'champions' },
+    future: active,
+    md: { label: 'M-D', mechanics: 'champions', previousRegulation: 'mc' },
+  }
+  assert.equal(getLimitlessFormat({ formats: { 'M-C': 'Previous', 'M-D': 'Most recent known', 'N-B': 'Newer' } }, active, regulations), 'M-D')
+  assert.equal(getLimitlessFormat({ formats: { 'M-C': 'Previous', 'N-B': 'Newer' } }, active, regulations), 'M-C')
+  assert.equal(getLimitlessFormat({ formats: { 'M-C': 'Previous', 'N-A': 'Active' } }, active, regulations), 'N-A')
+  assert.equal(getLimitlessFormat({ formats: { 'N-B': 'Regulation Set N-A' } }, active, regulations), null)
+  assert.equal(getLimitlessFormat({ formats: { 'M-C': 'Previous' } }, { id: 'md', label: 'M-D', mechanics: 'champions' }), 'M-C')
+})
+test('Regulation history rejects cycles, unknown or invalid links and incompatible mechanics', () => {
+  const active = { mechanics: 'champions', previousRegulation: 'older' }
+  assert.throws(() => getRegulationHistory({ active, older: { mechanics: 'champions', previousRegulation: 'active' } }, 'active'), /Invalid previous regulation: active/)
+  assert.throws(() => getRegulationHistory({ active }, 'active'), /Invalid previous regulation: older/)
+  assert.throws(() => getRegulationHistory({ active: { ...active, previousRegulation: null } }, 'active'), /Invalid previous regulation: null/)
+  assert.throws(() => getRegulationHistory({ active, older: { mechanics: 'sv' } }, 'active'), /Incompatible previous regulation: older/)
 })
 test('Limitless rejects duplicate tournaments, wrong format, invalid dates and oversized pages', () => {
   assert.equal(normalizeTournamentList([tournament()], 'M-C')[0].players, 10)

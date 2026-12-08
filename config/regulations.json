@@ -3,6 +3,7 @@
   "regulations": {
     "md": {
       "label": "M-D",
+      "previousRegulation": "mc",
       "formatName": "[Gen 9 Champions] VGC 2026 Reg M-D",
       "format": "gen9championsvgc2026regmd",
       "mod": "champions",
@@ -20,6 +21,7 @@
     },
     "mc": {
       "label": "M-C",
+      "previousRegulation": "mb",
       "formatName": "[Gen 9 Champions] VGC 2026 Reg M-C",
       "format": "gen9championsvgc2026regmc",
       "mod": "champions",

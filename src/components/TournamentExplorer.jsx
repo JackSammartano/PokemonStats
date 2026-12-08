@@ -42,6 +42,12 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
   const registryState = useProviderResult(active, 'games', loadGames, retry)
   const registry = registryState?.result?.data
   const format = registry ? getLimitlessFormat(registry, REGULATION) : null
+  const [lastFormat, setLastFormat] = useState(null)
+  if (registry && format !== lastFormat) {
+    setLastFormat(format)
+    changePage(1)
+  }
+  const useCatalog = format === REGULATION.label
   const listKey = format ? `${format}:${page}` : ''
   const listLoader = useMemo(() => (signal) => client.tournaments(format, page, { signal }), [format, page])
   const listState = useProviderResult(active, listKey, listLoader, retry)
@@ -52,7 +58,7 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
   const eventState = useProviderResult(active, eventKey, eventLoader, retry)
   const event = eventState?.result
   const search = query.trim().toLowerCase(), playerSearch = playerQuery.trim().toLowerCase()
-  const standings = event?.standings.filter((row) => `${row.name} ${row.player} ${row.team?.map((member) => `${member.sourceName ?? ''} ${member.sourceId ?? ''} ${pokemonById.get(member.showdownId)?.displayName ?? ''}`).join(' ') ?? ''}`.toLowerCase().includes(playerSearch)) ?? []
+  const standings = event?.standings.filter((row) => `${row.name} ${row.player} ${row.team?.map((member) => `${member.sourceName ?? ''} ${member.sourceId ?? ''} ${useCatalog ? pokemonById.get(member.showdownId)?.displayName ?? '' : ''}`).join(' ') ?? ''}`.toLowerCase().includes(playerSearch)) ?? []
   function changePage(next) { setPage(next); setSelectedId(''); setPlayerQuery(''); setQuery('') }
   const refresh = () => setRetry((value) => value + 1)
 
@@ -64,7 +70,10 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
       <p><a href={`${LIMITLESS_ORIGIN}/tournaments/?game=VGC`} target="_blank" rel="noreferrer">Consulta tutti i tornei VGC su Limitless</a></p>
     </div> : <div className="tournament-layout">
       <section className="competitive-ranking tournament-list" aria-label="Elenco tornei">
-        <div className="competitive-section-heading"><h3>Tornei</h3><span>{format}</span></div>
+        <div>
+          <div className="competitive-section-heading"><h3>Tornei</h3><span>{useCatalog ? format : `Formato API Limitless: ${format}`}</span></div>
+          {!useCatalog && <p className="competitive-detail-note">I tornei {REGULATION.label} non sono ancora disponibili nell’API. Puoi consultare gli eventi qui elencati con l’esportazione dei team disabilitata.</p>}
+        </div>
         <label className="tournament-search"><span>Cerca in questa pagina</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nome del torneo" /></label>
         <div className="tournament-scroll">
           {listState?.status === 'error' ? <ProviderError error={listState.error} retry={refresh} /> : listState?.status !== 'ready' ? <p role="status">Caricamento tornei…</p> : rows.length === 0 ? <p>Nessun torneo in questa pagina.</p> : <>
@@ -83,7 +92,7 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
           {(event.details.specialRules.length > 0 || event.details.hasCustomBans) && <p className="competitive-detail-note">Regole aggiuntive pubblicate: consulta il torneo originale. {event.details.specialRules.join(' · ')}</p>}
           <div className="tournament-standings-heading"><h4>Classifica pubblicata</h4><span>{event.standings.filter((row) => row.team?.length).length} team / {event.standings.length} giocatori elencati</span></div>
           <label className="tournament-search"><span>Cerca nel torneo</span><input type="search" value={playerQuery} onChange={(event) => setPlayerQuery(event.target.value)} placeholder="Giocatore o Pokémon" /></label>
-          <div className="tournament-standings">{standings.map((row) => <Standing key={row.id} row={row} onExport={() => onRequestTeamTransfer(createTournamentTransfer(event, row))} />)}{standings.length === 0 && <p>Nessun risultato pubblicato per questa ricerca.</p>}</div>
+          <div className="tournament-standings">{standings.map((row) => <Standing key={row.id} row={row} useCatalog={useCatalog} onExport={useCatalog ? () => onRequestTeamTransfer(createTournamentTransfer(event, row)) : undefined} />)}{standings.length === 0 && <p>Nessun risultato pubblicato per questa ricerca.</p>}</div>
         </>}
       </section>
     </div>}
@@ -92,18 +101,23 @@ export default function TournamentExplorer({ active, onRequestTeamTransfer }) {
 }
 
 function ProviderError({ error, retry }) { return <div className="tournament-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={retry}>Riprova</button></div> }
-function TeamValue({ kind, value }) { return value ? <CompetitiveTooltip kind={kind} value={value}>{value}</CompetitiveTooltip> : <span className="tournament-missing">Non pubblicato</span> }
-function Standing({ row, onExport }) {
+function TeamValue({ kind, value, useCatalog }) {
+  if (!value) return <span className="tournament-missing">Non pubblicato</span>
+  return useCatalog ? <CompetitiveTooltip kind={kind} value={value}>{value}</CompetitiveTooltip> : value
+}
+const publishedName = (member) => member.sourceName ?? member.sourceId ?? 'Pokémon non identificato'
+
+function Standing({ row, useCatalog, onExport }) {
   return <details className="tournament-standing"><summary>
     <span className="tournament-place" aria-label={row.placing ? `Piazzamento ${row.placing}` : 'Piazzamento non pubblicato'}>{row.placing ?? '—'}</span>
     <span className="tournament-player"><strong>{row.name}</strong><small aria-label="Record vittorie, sconfitte e pareggi">{['wins', 'losses', 'ties'].map((key) => row.record[key] ?? '—').join(' / ')}{row.drop > 0 ? ' · Ritirato' : ''}</small></span>
-    <span className="tournament-team-preview">{row.team?.map((member, index) => <PokemonImage key={index} pokemon={pokemonById.get(member.showdownId) ?? {}} size={36} alt={member.sourceName ?? member.sourceId ?? 'Pokémon non identificato'} />)}{!row.team?.length ? <small>Team non pubblicato</small> : row.team.length < 6 && <small>Team parziale · {row.team.length} Pokémon</small>}</span>
-  </summary><div className="tournament-team">{row.team?.length ? row.team.map((member, index) => <TeamMember key={index} member={member} />) : <p>Il team sheet non è disponibile.</p>}</div><div className="tournament-export"><button className="ghost-button" type="button" disabled={!row.team?.length} onClick={onExport}>Esporta team</button></div></details>
+    <span className="tournament-team-preview">{useCatalog && row.team?.map((member, index) => <PokemonImage key={index} pokemon={pokemonById.get(member.showdownId) ?? {}} size={36} alt={publishedName(member)} />)}{!row.team?.length ? <small>Team non pubblicato</small> : row.team.length < 6 ? <small>Team parziale · {row.team.length} Pokémon</small> : !useCatalog && <small>Team pubblicato</small>}</span>
+  </summary><div className="tournament-team">{row.team?.length ? row.team.map((member, index) => <TeamMember key={index} member={member} useCatalog={useCatalog} />) : <p>Il team sheet non è disponibile.</p>}</div><div className="tournament-export"><button className="ghost-button" type="button" disabled={!onExport || !row.team?.length} onClick={onExport}>Esporta team</button></div></details>
 }
-function TeamMember({ member }) {
-  const pokemon = pokemonById.get(member.showdownId)
-  return <article className="tournament-member"><header><PokemonImage pokemon={pokemon ?? {}} size={60} /><div><h5 title={member.sourceName ?? member.sourceId ?? undefined}>{pokemon?.displayName ?? member.sourceName ?? member.sourceId ?? 'Pokémon non identificato'}</h5>{member.identity === 'regulation-alias' && <small>Nome nella fonte: {member.sourceName}</small>}{!pokemon && <small>{member.identity === 'conflict' ? 'Identità discordante nella fonte' : 'Forma non associata al catalogo'}</small>}</div></header>
-    <dl><div><dt>Strumento</dt><dd><TeamValue kind="items" value={member.item} /></dd></div><div><dt>Abilità</dt><dd><TeamValue kind="abilities" value={member.ability} /></dd></div><div><dt>Natura</dt><dd><TeamValue kind="natures" value={member.nature} /></dd></div>{member.tera && <div className="tournament-tera"><dt>Teratipo pubblicato</dt><dd>{member.tera}</dd></div>}</dl>
-    <ul aria-label="Mosse pubblicate">{member.moves?.length ? member.moves.map((move, index) => { const type = moveTypeFor(move); return <li key={index}><TeamValue kind="moves" value={move} />{type && <span className={`type-badge type-${type.toLowerCase()}`}>{type}</span>}</li> }) : <li className="tournament-missing">Mosse non pubblicate</li>}</ul>
+function TeamMember({ member, useCatalog }) {
+  const pokemon = useCatalog ? pokemonById.get(member.showdownId) : null
+  return <article className="tournament-member"><header>{useCatalog && <PokemonImage pokemon={pokemon ?? {}} size={60} />}<div><h5 title={member.sourceName ?? member.sourceId ?? undefined}>{pokemon?.displayName ?? publishedName(member)}</h5>{useCatalog && member.identity === 'regulation-alias' && <small>Nome nella fonte: {member.sourceName}</small>}{useCatalog && !pokemon && <small>{member.identity === 'conflict' ? 'Identità discordante nella fonte' : 'Forma non associata al catalogo'}</small>}</div></header>
+    <dl><div><dt>Strumento</dt><dd><TeamValue kind="items" value={member.item} useCatalog={useCatalog} /></dd></div><div><dt>Abilità</dt><dd><TeamValue kind="abilities" value={member.ability} useCatalog={useCatalog} /></dd></div><div><dt>Natura</dt><dd><TeamValue kind="natures" value={member.nature} useCatalog={useCatalog} /></dd></div>{member.tera && <div className="tournament-tera"><dt>Teratipo pubblicato</dt><dd>{member.tera}</dd></div>}</dl>
+    <ul aria-label="Mosse pubblicate">{member.moves?.length ? member.moves.map((move, index) => { const type = useCatalog ? moveTypeFor(move) : null; return <li key={index}><TeamValue kind="moves" value={move} useCatalog={useCatalog} />{type && <span className={`type-badge type-${type.toLowerCase()}`}>{type}</span>}</li> }) : <li className="tournament-missing">Mosse non pubblicate</li>}</ul>
   </article>
 }

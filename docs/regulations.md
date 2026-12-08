@@ -37,6 +37,10 @@ con `git status`. La generazione usa la rete solo per sorgenti non ancora in cac
 1. Aggiungere o aggiornare la voce in `config/regulations.json`: label, nome e ID
    del formato Showdown, commit completo, mod, parent mod, famiglia delle meccaniche
    ed esclusioni verificate. Non usare `master` o nomi di branch come commit.
+   Per una nuova regulation impostare `previousRegulation` con l'ID della
+   precedente supportata nella stessa famiglia. La catena deve terminare e ogni
+   riferimento deve esistere. Limitless la usa per la consultazione dei tornei
+   quando l'API non ha ancora registrato il formato attivo.
 2. Eseguire `npm run data:regulation -- --regulation md` per generare lo snapshot
    senza attivarlo. L'importazione conserva le forme con destinazioni Mega distinte
    e filtra le mosse marcate come non standard nel mod della regulation.

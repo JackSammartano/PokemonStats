@@ -5,6 +5,12 @@ import mb from '../src/data/regulations/mb.js'
 import { compareRegulations } from './compare-regulations.mjs'
 import { fingerprintAbility, fingerprintItem, getMovePresentationMetadata, getShortDescription, validateSnapshot, verifyFormat } from './import-regulation.mjs'
 import { readRegulationConfig } from './regulation-config.mjs'
+
+test('regulation history stays in the configuration and does not change generated source metadata', async () => {
+  const { config, regulation } = await readRegulationConfig('md')
+  assert.equal(config.regulations.md.previousRegulation, 'mc')
+  assert.equal(Object.hasOwn(regulation, 'previousRegulation'), false)
+})
 import { getCoverage } from './check-regulation.mjs'
 
 test('historical M-B is a complete isolated snapshot and the transition includes the six M-C Megas', () => {

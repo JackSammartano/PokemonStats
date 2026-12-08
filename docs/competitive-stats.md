@@ -15,7 +15,16 @@ descrivono le integrazioni e le alternative studiate.
 `TournamentExplorer.jsx` viene caricato solo scegliendo **Tornei**. Il client
 `src/lib/competitive/limitless.js` legge `/games`, cerca un ID esattamente uguale
 alla label della regulation Champions attiva e carica una pagina di 20 tornei
-VGC del formato. Non sostituisce un formato assente con uno precedente o simile.
+VGC del formato. Se l'ID attivo manca nel registro, segue i riferimenti
+`previousRegulation` in `config/regulations.json` fino al primo ID presente.
+Quando l'ID attivo compare, la vista torna automaticamente a quel formato.
+Un elenco vuoto per un formato registrato viene mostrato come tale.
+
+La consultazione di un formato precedente indica il formato riportato dall'API
+e disabilita **Esporta team**. Classifica e team sheet mostrano i valori della
+fonte. Nomi, immagini, tipi e tooltip del catalogo attivo sono riservati alla
+vista del formato attivo. Gli eventi possono dichiarare una regulation diversa
+nel proprio regolamento, consultabile dal link originale.
 La ricerca dell’elenco riguarda la pagina corrente; la pagina successiva viene
 richiesta esplicitamente. Una pagina piena abilita Successiva, senza inventare
 un conteggio totale; l’eventuale pagina vuota permette di tornare indietro.
@@ -32,7 +41,7 @@ record vittorie/sconfitte/pareggi, ritiro e i membri disponibili. Il numero di t
 è un conteggio dei fogli presenti fra i giocatori elencati, non una usage rate.
 Team parziali, record e nature assenti restano espliciti; nessuno spread viene
 ricostruito. Una megapietra non trasforma la specie pubblicata in una Mega.
-L’ID della fonte viene normalizzato e cercato esattamente nel roster attivo.
+Per il formato attivo, l’ID della fonte viene normalizzato e cercato esattamente nel roster attivo.
 Il nome visualizzato può differire, ad esempio Eternal Flower Floette corrisponde
 a `floette-eternal`, collegato a `floetteeternal` / Floette Eternal nel catalogo.
 I nomi del catalogo e gli alias Limitless verificati controllano eventuali
@@ -62,7 +71,7 @@ senza contatore «6/6 Pokémon» per i team completi. Restano la freccia di aper
 e le indicazioni di team parziale o non pubblicato. Nelle build aperte le immagini
 sono da 60 px; Strumento, Abilità e Natura sono tre colonne affiancate con valori
 a capo quando necessario. L’eventuale teratipo resta su una riga separata.
-Il layout è indipendente dalla regulation e usa le immagini e i tooltip esistenti.
+Immagini e tooltip sono disponibili con il formato attivo.
 
 Il client centralizza timeout di 15 secondi, annullamento al cambio fonte/pagina/
 selezione, validazione e cache in memoria di massimo 16 risposte per due minuti

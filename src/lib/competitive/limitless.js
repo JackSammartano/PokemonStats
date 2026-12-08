@@ -1,5 +1,7 @@
 import { showdownId } from './normalize.js'
 import { REGULATION, REGULATION_ROSTER } from '../regulation.js'
+import { getRegulationHistory } from '../regulationHistory.js'
+import regulationConfig from '../../../config/regulations.json' with { type: 'json' }
 
 export const LIMITLESS_ORIGIN = 'https://play.limitlesstcg.com'
 export const TOURNAMENT_PAGE_SIZE = 20
@@ -69,9 +71,13 @@ export function normalizeLimitlessGames(payload) {
   return { formats: { ...game.formats }, platforms: { ...game.platforms } }
 }
 
-export function getLimitlessFormat(registry, regulation) {
-  // Match an explicit provider ID, never the latest format or a similar display name.
-  return regulation.mechanics === 'champions' && Object.hasOwn(registry.formats, regulation.label) ? regulation.label : null
+export function getLimitlessFormat(registry, regulation, regulations = regulationConfig.regulations) {
+  if (regulation.mechanics !== 'champions') return null
+  if (Object.hasOwn(registry.formats, regulation.label)) return regulation.label
+
+  // Match provider IDs in the configured order of previous regulations.
+  const previous = getRegulationHistory(regulations, regulation.id)
+  return previous.find(({ label }) => Object.hasOwn(registry.formats, label))?.label ?? null
 }
 
 function normalizeTournament(row, format) {
